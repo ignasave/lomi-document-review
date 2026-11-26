@@ -19,7 +19,11 @@ export async function seedDocuments(root = fixtureRoot, database = pool) {
       const capture = index && (await readRecording(index, doc.id, 1, pdf, root))
       const pages = capture ? await readPdfPages(pdf) : []
       const fields = capture
-        ? validateEvidence(doc.type, pages, parseRecordedResponse(doc.type, capture.response))
+        ? validateEvidence(
+            doc.type,
+            pages,
+            parseRecordedResponse(doc.type, capture.response, capture.promptVersion),
+          )
         : []
       return { doc, pdf, capture, pages, fields }
     }),

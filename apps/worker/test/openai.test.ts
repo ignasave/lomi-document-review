@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { extractWithOpenAI, parseRecordedResponse } from '../src/openai.js'
+import { validateEvidence } from '../src/validate-evidence.js'
 
 const candidate = {
   fieldKey: 'invoice_number',
@@ -22,6 +23,45 @@ const body = {
   ],
   usage: { input_tokens: 4, output_tokens: 3 },
 }
+
+function responseWithField(field: {
+  fieldKey: string
+  value: string | number
+  page: number
+  quote: string
+}) {
+  return {
+    ...body,
+    output: [
+      {
+        ...body.output[0],
+        content: [{ type: 'output_text', text: JSON.stringify({ fields: [field] }), annotations: [] }],
+      },
+    ],
+  }
+}
+
+it.each([
+  ['1985', '$1,985 per month', 198500],
+  ['0.29', '$0.29', 29],
+  ['-12.3', '-$12.30', -1230],
+  ['12.99', '$19.99', null],
+  ['12.345', '$12.345', null],
+  ['$12.34', '$12.34', null],
+  ['90071992547409.92', '$90,071,992,547,409.92', null],
+] as const)('decodes a money string %s and checks the PDF evidence', (value, quote, expected) => {
+  const field = { ...candidate, fieldKey: 'total_amount', value, quote }
+  const fields = parseRecordedResponse('invoice', responseWithField(field))
+  expect(fields[0].value).not.toBeNull()
+  const verified = validateEvidence('invoice', [quote], fields)
+  expect(verified.find((f) => f.fieldKey === field.fieldKey)?.value).toBe(expected)
+})
+it('retains the integer cents from a legacy capture', () => {
+  const field = { ...candidate, fieldKey: 'total_amount', value: 29, quote: '$0.29' }
+  expect(parseRecordedResponse('invoice', responseWithField(field), 'document-fields-v1')).toEqual([
+    field,
+  ])
+})
 it('uses the pinned snapshot and keeps document text in data, in a single SDK request', async () => {
   const fetchImpl = vi.fn(
     async () => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }),
@@ -52,22 +92,30 @@ it('rejects refusal and incomplete recordings instead of manufacturing gaps', ()
   ).toThrow()
 })
 it.each([
-  [{ input_tokens: 9, output_tokens: 0 }, { input_tokens: 9, output_tokens: 0 }],
+  [
+    { input_tokens: 9, output_tokens: 0 },
+    { input_tokens: 9, output_tokens: 0 },
+  ],
   [{ input_tokens: 0 }, { input_tokens: 0 }],
   [undefined, null],
-] as const)('audits reported usage when the SDK rejects malformed model output', async (usage, expected) => {
-  const raw = {
-    ...body,
-    usage,
-    output: [{ ...body.output[0], content: [{ type: 'output_text', text: 'invalid JSON', annotations: [] }] }],
-  }
-  await expect(
-    extractWithOpenAI('invoice', ['INV-01'], {
-      apiKey: 'local',
-      fetch: async () => Response.json(raw),
-    }),
-  ).rejects.toMatchObject({ code: 'MODEL_OUTPUT_INVALID', audit: { usage: expected } })
-})
+] as const)(
+  'audits reported usage when the SDK rejects malformed model output',
+  async (usage, expected) => {
+    const raw = {
+      ...body,
+      usage,
+      output: [
+        { ...body.output[0], content: [{ type: 'output_text', text: 'invalid JSON', annotations: [] }] },
+      ],
+    }
+    await expect(
+      extractWithOpenAI('invoice', ['INV-01'], {
+        apiKey: 'local',
+        fetch: async () => Response.json(raw),
+      }),
+    ).rejects.toMatchObject({ code: 'MODEL_OUTPUT_INVALID', audit: { usage: expected } })
+  },
+)
 it('records temporary provider errors without retrying within the SDK', async () => {
   const fetchImpl = vi.fn(
     async () =>

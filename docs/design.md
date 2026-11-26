@@ -15,7 +15,7 @@ An upload acknowledges the PDF as soon as Postgres commits it. A reviewer can le
 
 ## Evidence and inheritance
 
-The worker parses each PDF into an ordered array of page texts. OpenAI receives those pages and the field catalog for the document type. Each model field supplies a typed value, one-based page number and verbatim quote, or an explanation for a gap. Money uses integer cents. Dates use ISO calendar dates. The worker stores the actual request, model response and available usage data on the attempt.
+The worker parses each PDF into an ordered array of page texts. OpenAI receives those pages and the field catalog for the document type. Each model field supplies a typed value, one-based page number and verbatim quote, or an explanation for a gap. For money, the model transcribes the amount in document currency units as a decimal string. The worker converts it to integer cents and checks the amount against the quoted passage. Dates use ISO calendar dates. The worker stores the actual request, model response and available usage data on the attempt.
 
 A proposed quote must occur on the specified page of this version. Numeric and date values must be supported by that quote. A missing field, a duplicate candidate or an unsupported value becomes a reviewable gap. The original PDF, pages, model values and review annotations remain associated with their own version.
 

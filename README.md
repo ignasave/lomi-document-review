@@ -32,7 +32,7 @@ Open the [document library](http://localhost:5173/) or the [Swagger UI](http://l
 2. Upload [invoice-001.v2.pdf](fixtures/documents/invoice-001.v2.pdf) as a **new version** of that invoice.
 3. Look for two pending fields, the due date and the total. The other three inherit their decisions when the evidence is unchanged. Select v1 to see the original total of $5,230.29. In the Eastport market report, the missing median household income illustrates a gap.
 
-The seed inserts only v1 of each document from the [official fixtures](https://github.com/Lomi-Labs/take-home-assignment/tree/c207d7429bb8440a00338b20d52d111158fce119/fixtures). If a recording manifest is present, the seed verifies PDF and response hashes and revalidates the evidence before publishing the three recorded results. Otherwise the worker extracts those three PDFs live on first start. Restarting preserves existing documents and reviews. Every user upload goes through live extraction.
+The three initial documents use recorded responses from OpenAI’s `gpt-5.4-mini-2026-03-17`. On first start the seed checks each PDF and response against the SHA-256 manifest, then validates every quote against its page. Restarting preserves documents and reviews. Every user upload, including the revised invoice, goes through live extraction. [Recording manifest](fixtures/recordings/manifest.json) · [Official PDFs](https://github.com/Lomi-Labs/take-home-assignment/tree/c207d7429bb8440a00338b20d52d111158fce119/fixtures)
 
 ## How it runs
 
@@ -68,7 +68,9 @@ The coverage command starts dedicated Postgres and Redis containers, runs the in
 
 The browser and recovery suites create their own Compose projects, volumes and controlled HTTP provider. Install Chromium once with `pnpm exec playwright install chromium` before running the browser test locally. Regular tests do not need provider credits.
 
-To generate authentic fixture recordings, run `pnpm capture` with the key configured in the root `.env`. Three v1 captures go into the seed set and the v2 capture goes under test fixtures. Use `pnpm eval:replay` to score saved responses or `pnpm eval:live` to score four fresh model responses. The evaluator reports field-level results, valid evidence, the Eastport gap and which invoice fields require another review. Synthetic provider responses are confined to automated tests.
+Run `pnpm eval:replay` to score the four saved OpenAI responses offline. On November 26, 2026, replay and an independent `pnpm eval:live` run both returned 20 of 20 present values with verified quotes, the missing Eastport income field, and exactly two fields to review on the revised invoice. The evaluator prints the model, prompt version and result for every field.
+
+To regenerate the recordings, run `pnpm capture` with the project key configured in the root `.env`. Three v1 responses go into the seed set and the revised invoice response goes under test fixtures. CI runs replay on every push and pull request.
 
 ## Scope and scaling
 

@@ -31,16 +31,19 @@ const expected: Record<string, Record<string, string | number | null>> = JSON.pa
   await readFile(new URL('./expected.json', import.meta.url), 'utf8'),
 )
 const scores = []
+let promptVersion: string | undefined
 const invoices = new Map<number, { pages: string[]; fields: ValidatedField[] }>()
 for (const doc of await documents()) {
   for (const version of doc.versions) {
     const pdf = await readFile(join(fixtureRoot, version.file))
     const pages = await readPdfPages(pdf)
-    const candidates = index
-      ? parseRecordedResponse(
-          doc.type,
-          (await readRecording(index, doc.id, version.version, pdf)).response,
-        )
+    const capture = index && (await readRecording(index, doc.id, version.version, pdf))
+    const versionUsed = capture?.promptVersion ?? PROMPT_VERSION
+    if (promptVersion && promptVersion !== versionUsed)
+      throw new Error('Mixed prompt versions in the evaluation corpus.')
+    promptVersion = versionUsed
+    const candidates = capture
+      ? parseRecordedResponse(doc.type, capture.response, capture.promptVersion)
       : (await extractWithOfficialOpenAI(doc.type, pages)).fields
     const fields = validateEvidence(doc.type, pages, candidates)
     const key = recordingKey(doc.id, version.version)
@@ -68,7 +71,7 @@ console.log(
       date: new Date().toISOString(),
       mode,
       model: MODEL,
-      promptVersion: PROMPT_VERSION,
+      promptVersion,
       present,
       gaps,
       inherited,

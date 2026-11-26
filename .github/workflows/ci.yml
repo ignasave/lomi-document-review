@@ -40,5 +40,4 @@ jobs:
       - run: RUN_COMPOSE_SMOKE=1 pnpm exec vitest run --config tests/vitest.config.ts tests/bootstrap.test.ts
       - run: RUN_RECOVERY=1 pnpm exec vitest run --config tests/vitest.config.ts tests/recovery/stack.test.ts
       - run: pnpm exec playwright test tests/e2e/meridian.spec.ts
-      - if: ${{ hashFiles('fixtures/recordings/manifest.json') != '' }}
-        run: pnpm eval:replay
+      - run: pnpm eval:replay

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { documentTypeSchema } from '@lomi/contracts/document-type'
-import { MODEL, PROMPT_VERSION } from './openai.js'
+import { MODEL, promptVersionSchema } from './openai.js'
 
 export const fixtureRoot = fileURLToPath(new URL('../../../fixtures/', import.meta.url))
 const identifier = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/)
@@ -29,7 +29,7 @@ const recording = z
     version: z.number().int().positive(),
     model: z.literal(MODEL),
     capturedAt: z.iso.datetime(),
-    promptVersion: z.literal(PROMPT_VERSION),
+    promptVersion: promptVersionSchema,
     request: z.record(z.string(), z.unknown()),
     response: z.record(z.string(), z.unknown()),
     durationMs: z.number().int().nonnegative(),

@@ -44,7 +44,7 @@ const server = createServer(async (req, res) => {
     let body = ''
     for await (const part of req) body += part
     const request = JSON.parse(body)
-    const { pages, documentType } = JSON.parse(request.input)
+    const { pages, documentType, expectedFields } = JSON.parse(request.input)
     const text = pages.map((p) => p.text).join('\n')
     const revised = text.includes('INVOICE (REVISED)')
     const id = { invoice: 'doc-invoice-001', lease: 'doc-lease-001', market_report: 'doc-report-001' }[
@@ -56,13 +56,16 @@ const server = createServer(async (req, res) => {
       due_date: 'Due Date: ' + expected.due_date,
       total_amount: 'Total Due: ' + (revised ? '$6,126.45' : '$5,230.29'),
     }
-    const fields = Object.entries(expected).map(([fieldKey, value]) => ({
-      fieldKey,
-      value,
-      page: value === null ? null : 1,
-      quote: value === null ? null : useQuotes[fieldKey],
-      reason: value === null ? 'No household income is provided.' : null,
-    }))
+    const fields = expectedFields.map(({ field: fieldKey, type }) => {
+      const value = expected[fieldKey]
+      return {
+        fieldKey,
+        value: type === 'money' && value !== null ? (value / 100).toFixed(2) : value,
+        page: value === null ? null : 1,
+        quote: value === null ? null : useQuotes[fieldKey],
+        reason: value === null ? 'No household income is provided.' : null,
+      }
+    })
     calls++
     if (blocked)
       await new Promise((resolve) => {

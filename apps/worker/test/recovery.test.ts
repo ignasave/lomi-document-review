@@ -188,7 +188,7 @@ describe.skipIf(!testUrl)('durable extraction with Postgres', () => {
                     fields: [
                       {
                         fieldKey: 'total_amount',
-                        value: 523029,
+                        value: '5230.29',
                         page: 1,
                         quote: 'Total Due: $5,230.29',
                         reason: null,

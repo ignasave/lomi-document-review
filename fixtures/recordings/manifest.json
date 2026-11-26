@@ -1,0 +1,18 @@
+{
+  "doc-invoice-001.v1": {
+    "pdf": "7d381089856b38b709d6f609dc3fb8e1b24c898e127a4f439247351be79bd926",
+    "capture": "edcc62c4f6ce99de9015131f05a60558667ffbcd40478b80ac7d966717ddf415"
+  },
+  "doc-invoice-001.v2": {
+    "pdf": "84671e13d4da4fbe3d2c91c2a40aefcfd84b7f93297f569f42a080c6d840b71d",
+    "capture": "254aecb0869669b99c183740210be59ad0b65eeb8e868087a619c8331f671154"
+  },
+  "doc-lease-001.v1": {
+    "pdf": "e0b164eab51f2b449a755cfa2cc88fd8de1b783269d7c86a1c94a91c4cfddfc1",
+    "capture": "86735273686bdfbac8e4524c2d1f28a27d158d7001b3fd0f5ad428851f1b2f9e"
+  },
+  "doc-report-001.v1": {
+    "pdf": "1354f0ff5d87f3f7cf5d4039ce08476caf463026e77766fc2ff01c6cd325c72b",
+    "capture": "51591762e653527924711b080b1b5f51f122fe72f5207ea3d470121ee9a960b6"
+  }
+}

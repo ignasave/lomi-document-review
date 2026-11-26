@@ -7,7 +7,9 @@ import { catalog } from './catalog.js'
 import { ExtractionError, type ExtractionAudit } from './errors.js'
 
 export const MODEL = 'gpt-5.4-mini-2026-03-17'
-export const PROMPT_VERSION = 'document-fields-v1'
+export const PROMPT_VERSION = 'document-fields-v2'
+export const promptVersionSchema = z.enum(['document-fields-v1', PROMPT_VERSION])
+type PromptVersion = z.infer<typeof promptVersionSchema>
 
 const tokenCount = z.int().nonnegative()
 const usageEnvelope = z.object({
@@ -16,33 +18,43 @@ const usageEnvelope = z.object({
     .refine((usage) => usage.input_tokens !== undefined || usage.output_tokens !== undefined),
 })
 
-function extractionSchema(type: DocumentType) {
+function extractionSchema(type: DocumentType, version: PromptVersion = PROMPT_VERSION) {
   const definitions = catalog[type]
-  const textKeys = definitions
-    .filter((f) => f.type === 'string' || f.type === 'date')
-    .map((f) => f.field)
-  const numericKeys = definitions
-    .filter((f) => f.type !== 'string' && f.type !== 'date')
-    .map((f) => f.field)
-  // The manifest's three document types each contain both groups. Restrict
-  // every branch to its own field names, so amounts cannot arrive as strings.
-  return z.object({
-    fields: z.array(
-      z.union([
-        evidenceCandidateSchema.extend({
-          fieldKey: z.enum(textKeys),
-          value: z.string().nullable(),
-        }),
-        evidenceCandidateSchema.extend({
-          fieldKey: z.enum(numericKeys),
-          value: z.number().nullable(),
-        }),
-      ]),
-    ),
+  const textKeys: string[] = []
+  const numericKeys: string[] = []
+  for (const { field, type: kind } of definitions) {
+    const asText =
+      kind === 'string' || kind === 'date' || (kind === 'money' && version === PROMPT_VERSION)
+    if (asText) textKeys.push(field)
+    else numericKeys.push(field)
+  }
+  const text = evidenceCandidateSchema.extend({
+    fieldKey: z.enum(textKeys),
+    value: z.string().nullable(),
   })
+  if (!numericKeys.length) return z.object({ fields: z.array(text) })
+  const numeric = evidenceCandidateSchema.extend({
+    fieldKey: z.enum(numericKeys),
+    value: z.number().nullable(),
+  })
+  return z.object({ fields: z.array(z.union([text, numeric])) })
 }
 
-export function parseRecordedResponse(type: DocumentType, raw: unknown): EvidenceCandidate[] {
+function normalizeMoney(field: EvidenceCandidate): EvidenceCandidate {
+  if (typeof field.value !== 'string') return field
+  const decimal = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(field.value)
+  // Keep malformed text as the proposed value. The evidence validator rejects it as a
+  // nonnumeric money candidate and the evaluator can distinguish it from a reported absence.
+  if (!decimal) return field
+  const cents = Number(decimal[1] + decimal[2] + (decimal[3] ?? '').padEnd(2, '0'))
+  return Number.isSafeInteger(cents) ? { ...field, value: cents } : field
+}
+
+export function parseRecordedResponse(
+  type: DocumentType,
+  raw: unknown,
+  version: PromptVersion = PROMPT_VERSION,
+): EvidenceCandidate[] {
   const envelope = z
     .object({
       status: z.literal('completed'),
@@ -73,7 +85,10 @@ export function parseRecordedResponse(type: DocumentType, raw: unknown): Evidenc
     .map((part) => part.text ?? '')
     .join('')
   try {
-    return extractionSchema(type).parse(JSON.parse(text)).fields
+    const fields = extractionSchema(type, version).parse(JSON.parse(text)).fields
+    if (version === 'document-fields-v1') return fields
+    const moneyKeys = new Set(catalog[type].filter((f) => f.type === 'money').map((f) => f.field))
+    return fields.map((f) => (moneyKeys.has(f.fieldKey) ? normalizeMoney(f) : f))
   } catch {
     throw new ExtractionError('MODEL_OUTPUT_INVALID', 'The provider returned invalid structured data.')
   }
@@ -88,7 +103,8 @@ function buildRequest(type: DocumentType, pages: string[]) {
       'Return each requested field exactly once. Use null for a missing value with a short reason, null page and null quote.',
       'For a present value return its 1-based page, a minimal verbatim quote that uniquely supports the specific field, and null reason.',
       'For labeled fields copy the label and value exactly up to the end of the value. For a proper name, copy the full name itself. Never paraphrase the quote or combine noncontiguous passages.',
-      'Return monetary values as integer cents (e.g. $12.34 is 1234), percentages in percentage points (4.2% is 4.2), dates as YYYY-MM-DD, numbers as JSON numbers. Preserve original text for string fields.',
+      'For every money field, transcribe the amount in the currency units printed on the page as a plain decimal string. Remove currency symbols and grouping separators, preserve the sign and decimal point. For example, $1,234 is "1234" and $12.34 is "12.34". The application converts to cents.',
+      'Return percentages in percentage points (4.2% is 4.2), dates as YYYY-MM-DD, numbers as JSON numbers. Preserve original text for string fields.',
     ].join('\n'),
     input: JSON.stringify({
       documentType: type,
