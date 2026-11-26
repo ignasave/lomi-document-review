@@ -1,0 +1,32 @@
+# Document review design
+
+An upload acknowledges the PDF as soon as Postgres commits it. A reviewer can leave the page at that point. The worker reads the same bytes that were accepted, and the browser can resume from the version's stored status.
+
+## Extraction and recovery
+
+| Event | What happens |
+| --- | --- |
+| A PDF arrives | The API locks the document when appending a version, assigns the next number, and commits the bytes with a queued status. Two concurrent uploads receive distinct consecutive numbers. |
+| Redis loses its data | Every five seconds the worker looks up eligible versions in Postgres and enqueues them again. A job identifies a version. The PDF, outcome and reviews live in Postgres. |
+| A worker starts a job | It claims a renewable 60-second lease in Postgres and records an attempt. A later version waits while an earlier version is queued or extracting. Other documents can make progress independently. |
+| An attempt completes | One transaction checks the lease, stores pages and fields, copies eligible reviews, records the model exchange, and marks the version extracted. A duplicate job sees the committed status. A worker whose lease expired loses permission to publish. |
+| A worker dies or a request fails | The reconciler detects expiration. Timeouts, rate limits and provider outages allow up to three attempts per cycle, with delays of at least 2 and 10 seconds. A terminal failure retains its reason and can be retried from the UI. |
+| A revised document arrives during review | Review writes and uploads lock the same document. A committed review is available to inherit. An upload that commits first makes a subsequent write on the old version return HTTP 409 with the current version. |
+
+## Evidence and inheritance
+
+The worker parses each PDF into an ordered array of page texts. OpenAI receives those pages and the field catalog for the document type. Each model field supplies a typed value, one-based page number and verbatim quote, or an explanation for a gap. Money uses integer cents. Dates use ISO calendar dates. The worker stores the actual request, model response and available usage data on the attempt.
+
+A proposed quote must occur on the specified page of this version. Numeric and date values must be supported by that quote. A missing field, a duplicate candidate or an unsupported value becomes a reviewable gap. The original PDF, pages, model values and review annotations remain associated with their own version.
+
+To carry a decision into the next version, the worker pairs the same field key, verifies both citations, and compares the passages after normalizing whitespace. Page position and surrounding layout may change. A different passage sends the field back for review with the previous reading available for comparison. A gap has no verified passage and needs a new decision. This conservative match can require another review if the model picks a different span of otherwise unchanged text.
+
+A correction stores a typed replacement alongside the original value. Inheritance copies the effective decision and optional note with a reference to the source review. Progress places each field in one category. A confirmed gap counts as approved and a carried correction counts as carried over.
+
+## Boundaries
+
+The API and worker share Zod contracts and Postgres. BullMQ coordinates extraction across workers. Keeping the provider key in the worker and returning the upload immediately makes provider latency independent of the upload response. Local PDF storage in Postgres lets the API commit the bytes and version together.
+
+TanStack Query keys distinguish the list, current version and numbered history. A visible queued or extracting document triggers polling. Polling stops once the result is available. A successful write refreshes affected queries. The detail view derives progress from the fields it displays so that both come from the same database snapshot. A version conflict leaves the unsent correction available to the reviewer.
+
+The browser and recovery tests run the actual app against isolated Postgres and Redis containers. The HTTP provider in these tests makes retries and particular model replies reproducible. The separate live evaluation measures extraction quality against all four public PDFs.

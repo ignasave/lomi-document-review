@@ -1,0 +1,17 @@
+{
+  "name": "@lomi/db",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pg": "^8"
+  },
+  "exports": {
+    "./*": "./src/*.ts"
+  }
+}

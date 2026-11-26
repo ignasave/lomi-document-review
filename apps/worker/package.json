@@ -1,0 +1,20 @@
+{
+  "name": "@lomi/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "bullmq": "^5",
+    "openai": "^7",
+    "pg": "^8",
+    "unpdf": "2.2.3",
+    "zod": "^4.2",
+    "@lomi/contracts": "workspace:*",
+    "@lomi/db": "workspace:*"
+  }
+}

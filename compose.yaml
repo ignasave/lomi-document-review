@@ -1,0 +1,65 @@
+name: lomi-review
+x-app: &app
+  build: .
+  image: ${LOMI_IMAGE:-lomi-review:local}
+x-database: &database
+  DATABASE_URL: postgres://lomi:lomi@postgres:5432/lomi
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: lomi
+      POSTGRES_PASSWORD: lomi
+      POSTGRES_DB: lomi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lomi"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *app
+    command: ["pnpm", "exec", "tsx", "packages/db/src/migrate.ts"]
+    environment: *database
+    depends_on:
+      postgres: { condition: service_healthy }
+  seed:
+    <<: *app
+    command: ["pnpm", "exec", "tsx", "apps/worker/src/seed.ts"]
+    environment: *database
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  api:
+    <<: *app
+    command: ["pnpm", "exec", "tsx", "apps/api/src/main.ts"]
+    environment: *database
+    ports: ["127.0.0.1:${API_PORT:-3001}:3001"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+  worker:
+    <<: *app
+    command: ["pnpm", "exec", "tsx", "apps/worker/src/main.ts"]
+    environment:
+      <<: *database
+      REDIS_URL: redis://redis:6379
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    restart: unless-stopped
+  web:
+    <<: *app
+    command: ["pnpm", "--filter", "@lomi/web", "exec", "vite", "preview", "--host", "0.0.0.0", "--port", "5173"]
+    environment:
+      API_BASE_URL: http://api:3001
+    ports: ["127.0.0.1:${WEB_PORT:-5173}:5173"]
+    depends_on: [api]
+volumes:
+  pgdata:

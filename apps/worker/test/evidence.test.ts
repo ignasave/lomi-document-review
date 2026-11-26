@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { validateEvidence } from '../src/validate-evidence.js'
+import { canCarryReview } from '../src/carry-review.js'
+import type { EvidenceCandidate } from '@lomi/contracts/evidence-candidate'
+
+const pages = ['Total Due: $6,126.45\nDate due: 2025-11-13']
+const total: EvidenceCandidate = {
+  fieldKey: 'total_amount',
+  value: 612645,
+  page: 1,
+  quote: 'Total Due: $6,126.45',
+  reason: null,
+}
+const getTotal = (fields: EvidenceCandidate[]) =>
+  validateEvidence('invoice', pages, fields).find((f) => f.fieldKey === 'total_amount')
+describe('version-scoped evidence', () => {
+  it('keeps a supported value and fills missing fields', () => {
+    expect(getTotal([total])).toEqual(total)
+    expect(validateEvidence('invoice', pages, [total])).toHaveLength(5)
+  })
+  it.each([{ value: 523029 }, { quote: 'Total Due: $6,126' }, { page: 2 }, { quote: '' }])(
+    'turns unsupported candidates into gaps',
+    (change) => {
+      expect(getTotal([{ ...total, ...change }])).toMatchObject({
+        value: null,
+        quote: null,
+        reason: expect.any(String),
+      })
+    },
+  )
+  it('never chooses between repeated candidates', () => {
+    expect(getTotal([total, total])?.value).toBeNull()
+  })
+  it('reads signed and accounting amounts, with cents preserved', () => {
+    for (const quote of ['Total Due: -$1,235.20', 'Total Due: ($1,235.20)', 'Credit: −1235.20 USD']) {
+      const read = (value: number) =>
+        validateEvidence('invoice', [quote], [{ ...total, value, quote }]).find(
+          (f) => f.fieldKey === 'total_amount',
+        )?.value
+      expect(read(-123520)).toBe(-123520)
+      expect(read(123520)).toBeNull()
+    }
+    expect(
+      validateEvidence(
+        'invoice',
+        ['Tax rate 4.25%'],
+        [{ ...total, quote: 'Tax rate 4.25%', value: 425 }],
+      ).find((f) => f.fieldKey === 'total_amount')?.value,
+    ).toBeNull()
+  })
+  it('checks even dates and textual values against their own page', () => {
+    const date = {
+      ...total,
+      fieldKey: 'due_date',
+      value: '2025-11-14',
+      quote: 'Date due: 2025-11-13',
+    }
+    expect(
+      validateEvidence('invoice', pages, [date]).find((f) => f.fieldKey === 'due_date')?.value,
+    ).toBeNull()
+  })
+  it.each([
+    ['market_report', 'year_over_year_rent_growth', 'Year-over-year change: −4.2%', 4.2],
+    ['lease', 'term_months', 'Lease term adjustment: −12 months', 12],
+  ] as const)('preserves the minus sign of %s %s', (type, fieldKey, quote, magnitude) => {
+    const read = (value: number) =>
+      validateEvidence(type, [quote], [{ fieldKey, value, page: 1, quote, reason: null }]).find(
+        (field) => field.fieldKey === fieldKey,
+      )
+    expect(read(magnitude)?.value).toBeNull()
+    expect(read(-magnitude)).toMatchObject({ value: -magnitude, quote })
+  })
+  it('carries verifiable evidence over layout changes only', () => {
+    const shifted = { ...total, page: 2, quote: 'Total Due:\n$6,126.45' }
+    expect(canCarryReview(total, shifted, pages, ['cover', shifted.quote])).toBe(true)
+    expect(canCarryReview(total, { ...total, quote: 'Total Due: $1' }, pages, ['Total Due: $1'])).toBe(
+      false,
+    )
+    expect(canCarryReview(total, total, pages, [])).toBe(false)
+  })
+})

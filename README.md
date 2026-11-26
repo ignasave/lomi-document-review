@@ -1,0 +1,77 @@
+# Lomi Labs · Document review
+
+Review fields extracted from a PDF alongside their source quotes, then carry those decisions forward when a revised PDF arrives.
+
+## Get an OpenAI API key
+
+Before starting the app, set up API billing and a project key for PDF extraction.
+
+1. Sign in to OpenAI Platform, select the project you want to use, and open **API keys**. [Open the API keys dashboard](https://platform.openai.com/api-keys)
+2. Choose **Create new secret key**, name it (for example, `lomi-local`), and copy the secret when it appears. OpenAI displays the full key once. If you choose **Restricted** permissions, allow requests to `POST /v1/responses`. [Project and key permissions](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)
+3. Confirm that the API organization has available credits or active API billing. API usage is billed separately from a ChatGPT subscription. [API billing settings](https://platform.openai.com/settings/organization/billing/overview) · [Billing guide](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)
+
+## Start the app
+
+Save your key as `OPENAI_API_KEY` in the repository root’s local `.env` file.
+
+```dotenv
+OPENAI_API_KEY=your_project_api_key_here
+```
+
+Then start the stack from the repository root.
+
+```sh
+docker compose up
+```
+
+Open the [document library](http://localhost:5173/) or the [Swagger UI](http://localhost:3001/docs/). The [OpenAPI document](http://localhost:3001/docs/json) describes the multipart uploads, review writes, errors and version reads.
+
+## Try the revised invoice
+
+1. Open **Invoice — Meridian Office Supplies**. Review five fields, correcting the supplier and approving the other four. Each value sits beside its source passage.
+2. Upload [invoice-001.v2.pdf](fixtures/documents/invoice-001.v2.pdf) as a **new version** of that invoice.
+3. Look for two pending fields, the due date and the total. The other three inherit their decisions when the evidence is unchanged. Select v1 to see the original total of $5,230.29. In the Eastport market report, the missing median household income illustrates a gap.
+
+The seed inserts only v1 of each document from the [official fixtures](https://github.com/Lomi-Labs/take-home-assignment/tree/c207d7429bb8440a00338b20d52d111158fce119/fixtures). If a recording manifest is present, the seed verifies PDF and response hashes and revalidates the evidence before publishing the three recorded results. Otherwise the worker extracts those three PDFs live on first start. Restarting preserves existing documents and reviews. Every user upload goes through live extraction.
+
+## How it runs
+
+| Workspace | Responsibility |
+| --- | --- |
+| `apps/web` | React, Vite and TanStack Query. Poll while documents are processing and refresh the affected views after a write. |
+| `apps/api` | Fastify, multipart upload validation, Zod response contracts, review writes and Swagger UI. |
+| `apps/worker` | BullMQ, PDF parsing with unpdf, structured extraction through OpenAI, citation validation and review inheritance. |
+| `packages/db`, `packages/contracts` | SQL migrations, connection handling and shared Zod schemas. |
+
+A document groups immutable PDF versions. A version owns its pages, extraction attempts and one value per expected field. A review stores the human decision separately from the original extraction and links to its source when inherited. Progress counts each field once. The UI polls while extraction is active because the result arrives asynchronously. Submitting a review from an older tab returns a conflict so a correction cannot land on the wrong version.
+
+The upload commits the file and queued version together in Postgres, then returns HTTP 202. Redis coordinates jobs. At startup and every five seconds the worker reconciles outstanding work against Postgres. A renewable lease and conditional transaction protect publication from stale workers. Versions of a document are processed in order. Transient failures get a bounded retry budget, and a failed version can be retried from the UI. Model requests and responses are recorded on the extraction attempt.
+
+The worker verifies quotes against the exact text of the cited page before storing a field. For comparable field types it also checks that the quoted passage supports the proposed value. Missing or invalid evidence produces a gap with a reason. To inherit a review, it compares verified quotes for the same field across consecutive versions, trimming and collapsing whitespace. Moving a passage does not invalidate the review. A changed passage or an unconfirmed field needs human attention.
+
+## Development and verification
+
+Use Node 24, pnpm 10 and Docker with Compose. From the repository root:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm test:coverage
+pnpm test:e2e
+RUN_RECOVERY=1 pnpm exec vitest run --config tests/vitest.config.ts tests/recovery/stack.test.ts
+```
+
+The coverage command starts dedicated Postgres and Redis containers, runs the integration tests and writes an HTML report to `coverage/index.html`. It enforces 80% line coverage. For integration tests with an existing test database, set `TEST_DATABASE_URL` and `TEST_REDIS_URL` before running `pnpm test`.
+
+The browser and recovery suites create their own Compose projects, volumes and controlled HTTP provider. Install Chromium once with `pnpm exec playwright install chromium` before running the browser test locally. Regular tests do not need provider credits.
+
+To generate authentic fixture recordings, run `pnpm capture` with the key configured in the root `.env`. Three v1 captures go into the seed set and the v2 capture goes under test fixtures. Use `pnpm eval:replay` to score saved responses or `pnpm eval:live` to score four fresh model responses. The evaluator reports field-level results, valid evidence, the Eastport gap and which invoice fields require another review. Synthetic provider responses are confined to automated tests.
+
+## Scope and scaling
+
+This exercise covers text PDFs, one reviewer and local deployment. OCR, collaborative editing and historical amendments are outside its scope. At 10,000 documents, paginate the list, move PDF bytes into durable object storage with immutable version references, and bound worker concurrency by provider limits. Track queue lag and compare live evaluation results before changing the prompt or model. [Design and failure handling](docs/design.md)
+
+Lomi's submission portal accepts the repository and a public Gist with one exported agent log per session. A walkthrough video and a hosted instance are optional. [Submission instructions](https://github.com/Lomi-Labs/take-home-assignment#submitting)

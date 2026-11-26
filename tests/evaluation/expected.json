@@ -1,0 +1,6 @@
+{
+  "doc-invoice-001.v1":{"invoice_number":"INV-2025-0847","issue_date":"2025-09-14","due_date":"2025-10-14","vendor_name":"MERIDIAN OFFICE SUPPLIES LLC","total_amount":523029},
+  "doc-invoice-001.v2":{"invoice_number":"INV-2025-0847","issue_date":"2025-09-14","due_date":"2025-11-13","vendor_name":"MERIDIAN OFFICE SUPPLIES LLC","total_amount":612645},
+  "doc-lease-001.v1":{"tenant_name":"Dana Okafor","monthly_rent":235000,"security_deposit":352500,"lease_start":"2025-03-01","term_months":24},
+  "doc-report-001.v1":{"report_quarter":"Q3 2025","market_area":"Eastport-Harborview Submarket","vacancy_rate":4.2,"average_rent_1br":198500,"year_over_year_rent_growth":3.8,"median_household_income":null}
+}

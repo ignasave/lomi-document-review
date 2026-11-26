@@ -1,0 +1,17 @@
+{
+  "name": "@lomi/contracts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --max-warnings=0",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "zod": "^4.2"
+  },
+  "exports": {
+    "./*": "./src/*.ts"
+  }
+}

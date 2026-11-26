@@ -1,0 +1,234 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
+import type { DocumentDetail } from '@lomi/contracts/document-detail'
+import type { DocumentSummary } from '@lomi/contracts/document-summary'
+import { App } from '../src/App'
+import { documentQueries } from '../src/documents/queries'
+
+const summary: DocumentSummary = {
+  id: 'doc-1',
+  title: 'Meridian Office Supplies',
+  type: 'invoice',
+  version: 1,
+  status: 'extracted',
+  extractionSource: 'live',
+  progress: { pending: 1, approved: 0, corrected: 0, carriedOver: 0 },
+}
+const detail: DocumentDetail = {
+  ...summary,
+  versions: [1],
+  pages: ['Total due: $5,230.29'],
+  error: null,
+  retryable: false,
+  fields: [
+    {
+      id: 'f-total',
+      fieldKey: 'total_amount',
+      value: 523029,
+      effectiveValue: 523029,
+      quote: 'Total due: $5,230.29',
+      page: 1,
+      gapReason: null,
+      review: null,
+      previous: null,
+    },
+  ],
+}
+function client() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+}
+function app(path: string) {
+  const q = client()
+  const view = render(
+    <QueryClientProvider client={q}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return { ...view, q }
+}
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+describe('review workspace', () => {
+  it('filters the list by title and provides an action to clear a search', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json([summary])),
+    )
+    app('/')
+    await screen.findByRole('link', { name: summary.title })
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'other client' } })
+    expect(screen.getByText('No matching documents')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByRole('link', { name: summary.title })).toBeTruthy()
+  })
+
+  it('retains a correction draft when a newer version wins the race', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: string, init?: RequestInit) => {
+        if (init?.method === 'POST')
+          return Response.json(
+            {
+              code: 'VERSION_NOT_CURRENT',
+              message: 'Version 2 is now current.',
+              requestId: 'r1',
+              currentVersion: 2,
+            },
+            { status: 409 },
+          )
+        return Response.json(detail)
+      }),
+    )
+    app('/documents/doc-1')
+    const row = await screen.findByRole('article', { name: 'Total amount' })
+    fireEvent.click(within(row).getByRole('button', { name: 'Correct value' }))
+    const draft = within(row).getByLabelText('Corrected value (USD)') as HTMLInputElement
+    fireEvent.change(draft, { target: { value: '6000.10' } })
+    fireEvent.click(within(row).getByRole('button', { name: 'Save correction' }))
+    await screen.findByRole('alert')
+    expect(draft.value).toBe('6000.10')
+    expect(screen.getByRole('link', { name: 'Open current version' }).getAttribute('href')).toBe(
+      '/documents/doc-1/versions/2',
+    )
+  })
+
+  it('shows the absence reason, confirms it, and refreshes the visible review group', async () => {
+    let confirmed = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: string, init?: RequestInit) => {
+        const result = {
+          valueId: 'f-total',
+          action: 'confirm_absence',
+          effectiveValue: null,
+          note: null,
+          sourceReviewId: null,
+        }
+        if (init?.method === 'POST') {
+          confirmed = true
+          return Response.json(result)
+        }
+        return Response.json({
+          ...detail,
+          fields: [
+            {
+              ...detail.fields[0],
+              value: null,
+              effectiveValue: null,
+              quote: null,
+              page: null,
+              gapReason: 'Amount absent in the PDF.',
+              review: confirmed ? result : null,
+            },
+          ],
+        })
+      }),
+    )
+    app('/documents/doc-1')
+    expect(await screen.findByText('Amount absent in the PDF.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm absence' }))
+    await screen.findByText('Absence confirmed')
+    expect(within(screen.getByRole('region', { name: 'Reviewed 1' })).getByRole('article')).toBeTruthy()
+  })
+
+  it('polls while active and stops after extraction', async () => {
+    vi.useFakeTimers()
+    let reads = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json([{ ...summary, status: ++reads === 1 ? 'queued' : 'extracted' }])),
+    )
+    const q = client(),
+      observer = new QueryObserver(q, documentQueries.list())
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(0)
+    expect(reads).toBe(1)
+    await vi.advanceTimersByTimeAsync(1501)
+    expect(reads).toBe(2)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(reads).toBe(2)
+    unsubscribe()
+    q.clear()
+  })
+
+  it('uses the displayed version for progress when the current version advances during a read', async () => {
+    const fetch = vi.fn(async (input: string) => {
+      if (input.endsWith('/progress')) {
+        return Response.json({
+          version: 2,
+          status: 'queued',
+          pending: 0,
+          approved: 0,
+          corrected: 0,
+          carriedOver: 0,
+        })
+      }
+      return Response.json(detail)
+    })
+    vi.stubGlobal('fetch', fetch)
+    app('/documents/doc-1')
+    await screen.findByRole('article', { name: 'Total amount' })
+    await waitFor(() => {
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/documents/doc-1'])
+      expect(screen.getByRole('region', { name: 'Review progress' }).textContent).toContain(
+        '0 of 1 fields reviewed',
+      )
+    })
+  })
+
+  it('shows both the original extraction and the human correction when a revised value changed', async () => {
+    const fields = [
+      {
+        ...detail.fields[0],
+        value: 612645,
+        effectiveValue: 612645,
+        quote: 'Total due: $6,126.45',
+        previous: {
+          value: 523029,
+          review: {
+            action: 'correct',
+            valueId: 'prior-field',
+            effectiveValue: 520000,
+            note: 'Verified discount',
+            sourceReviewId: null,
+          },
+        },
+      },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ ...detail, version: 2, versions: [2, 1], fields })),
+    )
+    app('/documents/doc-1')
+    const row = await screen.findByRole('article', { name: 'Total amount' })
+    expect(row.textContent).toContain('$5,230.29')
+    expect(row.textContent).toContain('$5,200.00')
+    expect(row.textContent).toContain('Verified discount')
+  })
+
+  it('aborts an obsolete fetch when navigation leaves the list', async () => {
+    let signal: AbortSignal | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: string, init: RequestInit) => {
+        signal = init.signal ?? undefined
+        return new Promise<Response>((_, reject) =>
+          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))),
+        )
+      }),
+    )
+    const view = app('/')
+    await waitFor(() => expect(signal).toBeDefined())
+    view.unmount()
+    expect(signal?.aborted).toBe(true)
+    view.q.clear()
+  })
+})

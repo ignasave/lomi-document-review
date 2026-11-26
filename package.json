@@ -1,0 +1,35 @@
+{
+  "name": "lomi-document-review",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "lint": "turbo run lint && eslint tests --max-warnings=0",
+    "typecheck": "turbo run typecheck && tsc --noEmit -p tests/tsconfig.json",
+    "test": "turbo run test && vitest run --config tests/vitest.config.ts",
+    "test:coverage": "vitest run --coverage --config tests/vitest.coverage.config.ts",
+    "test:e2e": "playwright test",
+    "eval:live": "tsx --env-file-if-exists=.env tests/evaluation/evaluate.ts --live",
+    "eval:replay": "tsx tests/evaluation/evaluate.ts --replay",
+    "capture": "tsx --env-file-if-exists=.env apps/worker/src/capture-fixtures.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^24",
+    "@types/pg": "^8",
+    "eslint": "^9",
+    "@eslint/js": "^9",
+    "typescript-eslint": "^8",
+    "turbo": "^2",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1",
+    "@vitest/coverage-v8": "^4.1",
+    "tsx": "^4",
+    "pg": "^8",
+    "@lomi/contracts": "workspace:*"
+  }
+}

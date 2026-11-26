@@ -1,0 +1,70 @@
+import { expect, it, vi } from 'vitest'
+import { extractWithOpenAI, parseRecordedResponse } from '../src/openai.js'
+
+const candidate = {
+  fieldKey: 'invoice_number',
+  value: 'INV-01',
+  page: 1,
+  quote: 'INV-01',
+  reason: null,
+}
+const body = {
+  status: 'completed',
+  object: 'response',
+  output: [
+    {
+      id: 'msg1',
+      type: 'message',
+      role: 'assistant',
+      status: 'completed',
+      content: [{ type: 'output_text', text: JSON.stringify({ fields: [candidate] }), annotations: [] }],
+    },
+  ],
+  usage: { input_tokens: 4, output_tokens: 3 },
+}
+it('uses the pinned snapshot and keeps document text in data, in a single SDK request', async () => {
+  const fetchImpl = vi.fn(
+    async () => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }),
+  )
+  const onRequest = vi.fn()
+  const result = await extractWithOpenAI('invoice', ['INV-01'], {
+    apiKey: 'test',
+    fetch: fetchImpl,
+    onRequest,
+  })
+  expect(result.fields).toEqual([candidate])
+  expect(result.response).toEqual(body)
+  expect(result.usage?.input_tokens).toBe(4)
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+  const request = onRequest.mock.calls[0][0]
+  expect(request.model).toBe('gpt-5.4-mini-2026-03-17')
+  expect(request.instructions).not.toContain('INV-01')
+  expect(request.input).toContain('INV-01')
+  expect(request.tools).toBeUndefined()
+})
+it('rejects refusal and incomplete recordings instead of manufacturing gaps', () => {
+  expect(() => parseRecordedResponse('invoice', { ...body, status: 'incomplete' })).toThrow()
+  expect(() =>
+    parseRecordedResponse('invoice', {
+      ...body,
+      output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'No.' }] }],
+    }),
+  ).toThrow()
+})
+it('records temporary provider errors without retrying within the SDK', async () => {
+  const fetchImpl = vi.fn(
+    async () =>
+      new Response('{"error":{"message":"busy"}}', {
+        status: 429,
+        headers: { 'retry-after': '17', 'Content-Type': 'application/json' },
+      }),
+  )
+  await expect(
+    extractWithOpenAI('invoice', ['x'], { apiKey: 'test', fetch: fetchImpl }),
+  ).rejects.toMatchObject({
+    transient: true,
+    retryAfterMs: 17000,
+    audit: { response: { error: { message: 'busy' } } },
+  })
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+})

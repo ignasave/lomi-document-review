@@ -1,0 +1,44 @@
+name: Check
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: lomi
+          POSTGRES_PASSWORD: lomi
+          POSTGRES_DB: lomi_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U lomi" --health-interval 2s --health-timeout 3s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      TEST_DATABASE_URL: postgres://lomi:lomi@127.0.0.1:5432/lomi_test
+      DATABASE_URL: postgres://lomi:lomi@127.0.0.1:5432/lomi_test
+      TEST_REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm exec tsx packages/db/src/migrate.ts
+      - run: pnpm test
+      - run: pnpm test:coverage
+      - run: RUN_COMPOSE_SMOKE=1 pnpm exec vitest run --config tests/vitest.config.ts tests/bootstrap.test.ts
+      - run: RUN_RECOVERY=1 pnpm exec vitest run --config tests/vitest.config.ts tests/recovery/stack.test.ts
+      - run: pnpm exec playwright test tests/e2e/meridian.spec.ts
+      - if: ${{ hashFiles('fixtures/recordings/manifest.json') != '' }}
+        run: pnpm eval:replay

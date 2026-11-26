@@ -1,0 +1,12 @@
+.ql-wt/
+.quantum-logs/
+quantum.json.tmp
+/.env
+node_modules/
+dist/
+.turbo/
+coverage/
+test-results/
+playwright-report/
+.env.*
+!.env.example
