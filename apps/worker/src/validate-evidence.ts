@@ -39,7 +39,7 @@ function includesDate(quote: string, value: string) {
 function includesMoney(quote: string, cents: number): boolean {
   if (!Number.isSafeInteger(cents)) return false
   const amounts =
-    /(?<![\w.,])(?<open>\()?\s*(?<sign>[-−])?\s*(?<currency>[$€£¥]|USD\b|EUR\b|GBP\b)?\s*(?<postSign>[-−])?(?<amount>\d{1,3}(?:,\d{3})+|\d+)(?<fraction>\.\d{1,2})?(?![\d.,]\d)\s*(?<unit>dollars?\b|euros?\b|pounds?\b|USD\b|EUR\b|GBP\b)?\s*(?<close>\))?/giu
+    /(?<![\w.,])(?<open>\()?\s*(?<sign>[-−])?\s*(?<currency>[$€£¥]|USD\b|EUR\b|GBP\b)?\s*(?<postSign>[-−])?(?<amount>\d{1,3}(?:,\d{3})+|\d+)(?<fraction>\.\d{1,2})?(?!\d|[.,]\d)\s*(?<unit>dollars?\b|euros?\b|pounds?\b|USD\b|EUR\b|GBP\b)?\s*(?<close>\))?/giu
   for (const match of quote.matchAll(amounts)) {
     const g = match.groups!
     if (!g.currency && !g.unit && !g.fraction) continue
@@ -60,14 +60,14 @@ function supports(type: FieldType, value: string | number, quote: string) {
   if (type === 'date') return typeof value === 'string' && includesDate(quote, value)
   if (typeof value !== 'number' || !Number.isFinite(value)) return false
   if (type === 'money') return includesMoney(quote, value)
-  const pattern =
-    type === 'percent'
-      ? /(-?\d+(?:\.\d+)?)\s*(?:%|percent\b)/gi
-      : /(?<![\d.,])(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?)(?![\d.,]\d)/g
   // PDF text often uses the mathematical minus (U+2212). Normalize only for
   // numeric comparison so the stored citation stays identical to the page.
-  for (const match of quote.replaceAll('−', '-').matchAll(pattern)) {
-    const num = Number(match[1].replaceAll(',', ''))
+  const text = quote.replaceAll('−', '-')
+  const numbers = /(?<![\w.,])[-+]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?!\d|[.,]\d)/g
+  for (const match of text.matchAll(numbers)) {
+    const unit = text.slice(match.index + match[0].length)
+    if (type === 'percent' && !/^\s*(?:%|percent\b)/i.test(unit)) continue
+    const num = Number(match[0].replaceAll(',', ''))
     if (num === value) return true
   }
   return false

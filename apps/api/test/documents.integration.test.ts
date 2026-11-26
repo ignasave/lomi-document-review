@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { buildApp } from '../src/app.js'
 import { MAX_PDF_BYTES } from '../src/upload.js'
 
@@ -27,6 +27,10 @@ describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
     app = await (await import('../src/app.js')).buildApp()
   })
 
+  beforeEach(async () => {
+    await db.query('DELETE FROM ' + schema + '.documents')
+  })
+
   afterAll(async () => {
     await app?.close()
     await db?.end()
@@ -37,6 +41,12 @@ describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
   })
 
   const pdf = Buffer.from('%PDF-1.7\nfile bytes')
+  it('returns an empty list when the database contains no documents', async () => {
+    const response = await app.inject('/documents')
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual([])
+  })
+
   it('accepts a multipart upload and a review assembled from the published OpenAPI contract', async () => {
     const { paths } = (await app.inject('/docs/json')).json()
     const uploadEndpoint = paths['/documents'].post

@@ -2,6 +2,13 @@ import { expect, test } from '@playwright/test'
 
 test('only changed invoice evidence needs a new decision', async ({ page }) => {
   await page.goto('/')
+  await expect(page.locator('tbody tr')).toHaveCount(3)
+  await expect(
+    page.getByRole('link', { name: 'Lease excerpt — 1200 Harbor Street, Unit 4B', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Market report excerpt — Eastport Rental Market, Q3', exact: true }),
+  ).toBeVisible()
   await page.getByRole('link', { name: 'Invoice — Meridian Office Supplies', exact: true }).click()
   const vendor = page.locator('[data-field="vendor_name"]')
   await vendor.getByRole('button', { name: 'Correct value' }).click()

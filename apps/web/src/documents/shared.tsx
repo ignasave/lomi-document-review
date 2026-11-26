@@ -98,8 +98,8 @@ function UploadDialog({ id, close }: { id?: string; close: () => void }) {
     [drag, setDrag] = useState(false)
   const mutation = useMutation({
     mutationFn: (pdf: File) => api.upload(pdf, id ? { id } : { type }),
-    onSuccess: async ({ documentId, version }) => {
-      await refreshDocument(client, documentId, version)
+    onSuccess: async ({ documentId }) => {
+      await refreshDocument(client, documentId)
       navigate(documentPath(documentId))
       close()
     },

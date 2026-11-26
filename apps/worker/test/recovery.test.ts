@@ -86,18 +86,42 @@ describe.skipIf(!testUrl)('durable extraction with Postgres', () => {
     await makeEligible(one)
     const b = (await attempts.claimAttempt(one))!
     expect(await runtime.publishExtraction(b, 'invoice', ['Meridian'], [f], audit)).toBe(true)
-    expect(await runtime.publishExtraction(a, 'invoice', ['other'], [], audit)).toBe(false)
-    expect(await attempts.completeFailure(a, new ExtractionError('OLD', 'old'))).toBe(false)
-    expect(await runtime.publishExtraction(b, 'invoice', ['other'], [], audit)).toBe(false)
-    const snapshot = await db.pool.query(
-      'SELECT v.status,v.pages,f.id FROM document_versions v JOIN extracted_values f ON f.version_id=v.id WHERE v.id=$1',
-      [one],
-    )
-    expect(snapshot.rows).toEqual([{ status: 'extracted', pages: ['Meridian'], id: expect.any(String) }])
     await db.pool.query(
-      "INSERT INTO reviews(value_id,action,corrected_value,note) VALUES ($1,'correct',$2::jsonb,'Verified vendor name')",
-      [snapshot.rows[0].id, JSON.stringify('Meridian LLC')],
+      `INSERT INTO reviews(value_id,action,corrected_value,note)
+       SELECT id,'correct',$2::jsonb,'Verified vendor name' FROM extracted_values WHERE version_id=$1`,
+      [one, JSON.stringify('Meridian LLC')],
     )
+    const readSnapshot = async () =>
+      (
+        await db.pool.query(
+          `SELECT v.status, v.current_attempt_id, v.pages, f.id AS field_id, f.value,
+           r.id AS review_id, r.action, r.corrected_value, r.note
+         FROM document_versions v LEFT JOIN extracted_values f ON f.version_id=v.id
+         LEFT JOIN reviews r ON r.value_id=f.id WHERE v.id=$1 ORDER BY f.id`,
+          [one],
+        )
+      ).rows
+    const before = await readSnapshot()
+    expect(before).toEqual([
+      {
+        status: 'extracted',
+        current_attempt_id: b.attemptId,
+        pages: ['Meridian'],
+        field_id: expect.any(String),
+        value: 'Meridian',
+        review_id: expect.any(String),
+        action: 'correct',
+        corrected_value: 'Meridian LLC',
+        note: 'Verified vendor name',
+      },
+    ])
+    expect(await attempts.claimAttempt(one)).toBeNull()
+    expect(await runtime.publishExtraction(b, 'invoice', ['duplicate'], [], audit)).toBe(false)
+    expect(await readSnapshot()).toEqual(before)
+    expect(await runtime.publishExtraction(a, 'invoice', ['late success'], [], audit)).toBe(false)
+    expect(await readSnapshot()).toEqual(before)
+    expect(await attempts.completeFailure(a, new ExtractionError('OLD', 'late failure'))).toBe(false)
+    expect(await readSnapshot()).toEqual(before)
     const v2 = (await attempts.claimAttempt(two))!
     await runtime.publishExtraction(v2, 'invoice', ['Cover: Meridian'], [f], audit)
     const inherited = await db.pool.query(

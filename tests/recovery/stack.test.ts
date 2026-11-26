@@ -35,6 +35,51 @@ it.skipIf(process.env.RUN_RECOVERY !== '1')(
         body: JSON.stringify(decision),
       })
       const before = await detail('/documents/doc-invoice-001')
+      const versionId = (
+        await stack.compose(
+          'exec',
+          '-T',
+          'postgres',
+          'psql',
+          '-U',
+          'lomi',
+          '-d',
+          'lomi',
+          '-Atc',
+          "SELECT id FROM document_versions WHERE document_id='doc-invoice-001' AND version_number=1",
+        )
+      ).trim()
+      const providerCalls = async () =>
+        (await request<{ calls: number }>(stack.provider + '/control')).calls
+      const callsBeforeRedelivery = await providerCalls()
+      // Deliver a second job for a version whose fields and correction are already committed.
+      await stack.compose(
+        'exec',
+        '-T',
+        '-w',
+        '/app/apps/worker',
+        'worker',
+        'node',
+        '--input-type=module',
+        '-e',
+        `
+        import { Queue, QueueEvents } from 'bullmq'
+        const connection = { host: 'redis', port: 6379 }
+        const queue = new Queue('document-extraction', { connection })
+        const events = new QueueEvents(queue.name, { connection })
+        try {
+          await events.waitUntilReady()
+          const job = await queue.add('extract-version', { versionId: process.argv[1] })
+          await job.waitUntilFinished(events, 10000)
+        } finally {
+          await events.close()
+          await queue.close()
+        }
+      `,
+        versionId,
+      )
+      expect(await detail('/documents/doc-invoice-001')).toEqual(before)
+      expect(await providerCalls()).toBe(callsBeforeRedelivery)
 
       await request(stack.provider + '/control/pause', { method: 'POST' })
       const v1 = await upload('/documents', 'invoice-001.pdf', true)

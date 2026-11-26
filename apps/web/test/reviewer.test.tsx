@@ -57,6 +57,20 @@ afterEach(() => {
   vi.useRealTimers()
 })
 describe('review workspace', () => {
+  it('recovers a failed document list and offers a first upload when the retry returns no documents', async () => {
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce(Response.json([]))
+    vi.stubGlobal('fetch', fetch)
+    app('/')
+    const alert = await screen.findByRole('alert')
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    const empty = await screen.findByRole('heading', { name: 'No documents yet' })
+    expect(within(empty.parentElement!).getByRole('button', { name: 'Upload document' })).toBeTruthy()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('filters the list by title and provides an action to clear a search', async () => {
     vi.stubGlobal(
       'fetch',
@@ -158,6 +172,40 @@ describe('review workspace', () => {
     unsubscribe()
     q.clear()
   })
+
+  it.each([undefined, 1])(
+    'polls the selected detail (%s) only until extraction finishes',
+    async (version) => {
+      vi.useFakeTimers()
+      const statuses = ['queued', 'extracting', 'extracted'] as const
+      let reads = 0
+      const url = '/api/documents/' + detail.id + (version ? '/versions/' + version : '')
+      const fetch = vi.fn(async () =>
+        Response.json({ ...detail, status: statuses[Math.min(reads++, statuses.length - 1)] }),
+      )
+      vi.stubGlobal('fetch', fetch)
+      const q = client()
+      const observer = new QueryObserver(q, documentQueries.detail(detail.id, version))
+      const unsubscribe = observer.subscribe(() => {})
+      try {
+        await vi.advanceTimersByTimeAsync(0)
+        expect(observer.getCurrentResult().data?.status).toBe('queued')
+        await vi.advanceTimersByTimeAsync(1500)
+        expect(observer.getCurrentResult().data?.status).toBe('extracting')
+        await vi.advanceTimersByTimeAsync(1500)
+        expect(observer.getCurrentResult().data?.status).toBe('extracted')
+        await vi.advanceTimersByTimeAsync(4500)
+        expect(reads).toBe(3)
+        expect(fetch).toHaveBeenCalledWith(
+          url,
+          expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        )
+      } finally {
+        unsubscribe()
+        q.clear()
+      }
+    },
+  )
 
   it('uses the displayed version for progress when the current version advances during a read', async () => {
     const fetch = vi.fn(async (input: string) => {

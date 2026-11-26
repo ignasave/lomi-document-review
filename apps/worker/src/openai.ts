@@ -9,6 +9,13 @@ import { ExtractionError, type ExtractionAudit } from './errors.js'
 export const MODEL = 'gpt-5.4-mini-2026-03-17'
 export const PROMPT_VERSION = 'document-fields-v1'
 
+const tokenCount = z.int().nonnegative()
+const usageEnvelope = z.object({
+  usage: z
+    .object({ input_tokens: tokenCount.optional(), output_tokens: tokenCount.optional() })
+    .refine((usage) => usage.input_tokens !== undefined || usage.output_tokens !== undefined),
+})
+
 function extractionSchema(type: DocumentType) {
   const definitions = catalog[type]
   const textKeys = definitions
@@ -139,6 +146,9 @@ export async function extractWithOpenAI(
       const text = (await result.clone().text()).replaceAll(apiKey, '[redacted]')
       try {
         raw = JSON.parse(text)
+        // Structured parsing may fail even when the provider reports billable tokens.
+        const parsed = usageEnvelope.safeParse(raw)
+        if (parsed.success) usage = parsed.data.usage
       } catch {
         raw = text
       }
@@ -147,7 +157,6 @@ export async function extractWithOpenAI(
   })
   try {
     const response = await client.responses.parse(request)
-    usage = response.usage ?? null
     const fields = parseRecordedResponse(type, raw)
     if (!response.output_parsed)
       throw new ExtractionError('MODEL_OUTPUT_INVALID', 'The provider returned no structured output.')

@@ -60,6 +60,15 @@ describe('version-scoped evidence', () => {
     ).toBeNull()
   })
   it.each([
+    ['Unit price: USD 12.345', 1234],
+    ['Change: 1,200.045 percent', 120004],
+  ] as const)('rejects a monetary candidate based on a truncated amount in %s', (quote, value) => {
+    const field = validateEvidence('invoice', [quote], [{ ...total, quote, value }]).find(
+      (candidate) => candidate.fieldKey === 'total_amount',
+    )
+    expect(field).toMatchObject({ value: null, quote: null, reason: expect.any(String) })
+  })
+  it.each([
     ['market_report', 'year_over_year_rent_growth', 'Year-over-year change: −4.2%', 4.2],
     ['lease', 'term_months', 'Lease term adjustment: −12 months', 12],
   ] as const)('preserves the minus sign of %s %s', (type, fieldKey, quote, magnitude) => {
@@ -77,5 +86,18 @@ describe('version-scoped evidence', () => {
       false,
     )
     expect(canCarryReview(total, total, pages, [])).toBe(false)
+  })
+  it.each([
+    ['Growth: 1,200%', 1200, 200],
+    ['Growth: −.5 percent', -0.5, 5],
+    ['Growth: .5%', 0.5, 5],
+    ['Growth: 3,8%', null, 8],
+  ] as const)('only matches a whole percentage in %s', (quote, supported, unsupported) => {
+    const read = (value: number) =>
+      validateEvidence('market_report', [quote], [
+        { ...total, fieldKey: 'year_over_year_rent_growth', quote, value },
+      ]).find((field) => field.fieldKey === 'year_over_year_rent_growth')?.value
+    expect(read(unsupported)).toBeNull()
+    if (supported !== null) expect(read(supported)).toBe(supported)
   })
 })

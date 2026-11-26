@@ -27,10 +27,13 @@ export const documentQueries = {
     }),
 }
 
-export async function refreshDocument(client: QueryClient, id: string, version: number) {
-  await Promise.all(
-    [listKey, detailKey(id), versionKey(id, version)].map((queryKey) =>
-      client.invalidateQueries({ queryKey, exact: true }),
-    ),
-  )
+export async function refreshDocument(client: QueryClient, id: string, version?: number) {
+  const details = ['documents', 'detail', id] as const
+  if (version === undefined) {
+    // A new version changes the selector and editability of every historical snapshot.
+    client.removeQueries({ queryKey: details, type: 'inactive' })
+  }
+  const keys =
+    version === undefined ? [listKey, details] : [listKey, detailKey(id), versionKey(id, version)]
+  await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })))
 }

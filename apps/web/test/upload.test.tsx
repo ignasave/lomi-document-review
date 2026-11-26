@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { DocumentDetail } from '@lomi/contracts/document-detail'
@@ -20,8 +20,10 @@ const queued: DocumentDetail = {
   retryable: false,
 }
 
-function openPage(path: string) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+function openPage(
+  path: string,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }),
+) {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -110,4 +112,39 @@ it('shows the failure, surfaces a failed retry, then refreshes a successfully re
   fireEvent.click(screen.getByRole('button', { name: 'Retry extraction' }))
   expect(await screen.findByRole('heading', { name: 'Queued for extraction' })).toBeTruthy()
   expect(retries).toBe(2)
+})
+
+it('keeps a cached numbered version read-only when its successor is uploaded', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 15_000 } } })
+  const original = { ...queued, status: 'extracted', pages: ['Original lease'] }
+  let latest = 1
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const path = '/api/documents/' + queued.id
+      if (url === path + '/versions' && init?.method === 'POST') {
+        latest = 2
+        return Response.json({ documentId: queued.id, version: 2, status: 'queued' }, { status: 202 })
+      }
+      return Response.json({
+        ...original,
+        version: url === path ? latest : 1,
+        versions: latest === 2 ? [2, 1] : [1],
+      })
+    }),
+  )
+  openPage('/documents/' + queued.id + '/versions/1', client)
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload new version' }))
+  const dialog = within(screen.getByRole('dialog'))
+  const pdf = new File(['%PDF-1.7'], 'revision.pdf', { type: 'application/pdf' })
+  fireEvent.drop(dialog.getByLabelText('PDF file').parentElement!, {
+    dataTransfer: { files: { item: () => pdf } },
+  })
+  fireEvent.click(dialog.getByRole('button', { name: 'Upload PDF' }))
+  await waitFor(() => {
+    expect((screen.getByLabelText('Document version') as HTMLSelectElement).value).toBe('2')
+  })
+  fireEvent.change(screen.getByLabelText('Document version'), { target: { value: '1' } })
+  expect(await screen.findByText('Viewing a previous version.')).toBeTruthy()
+  expect(screen.getByRole('option', { name: 'Version 2 (current)' })).toBeTruthy()
 })

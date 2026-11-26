@@ -1,4 +1,8 @@
 services:
+  seed:
+    # Both invoice versions in the controlled browser journey use the same test provider.
+    tmpfs:
+      - /app/fixtures/recordings
   provider:
     image: node:24-bookworm-slim
     volumes:

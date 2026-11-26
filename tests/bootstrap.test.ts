@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { documentDetailSchema } from '@lomi/contracts/document-detail'
 import { isolatedCompose, waitFor } from './support/stack.js'
 
 it('runs the browser journey in CI after installing Chromium', async () => {
@@ -32,8 +34,19 @@ it.skipIf(process.env.RUN_COMPOSE_SMOKE !== '1')(
           .map(({ id, version }) => ({ id, version }))
           .sort((a, b) => a.id.localeCompare(b.id))
       expect(await versions()).toEqual(expected)
+      const recorded = existsSync('fixtures/recordings/manifest.json')
+      const readSeed = async () =>
+        Promise.all(expected.map(async ({ id }) =>
+          documentDetailSchema.parse(await fetch(api + '/documents/' + id).then(r => r.json())),
+        ))
+      const before = recorded ? await readSeed() : []
+      if (recorded) {
+        expect(before.every(doc => doc.status === 'extracted' && doc.extractionSource === 'recorded')).toBe(true)
+        expect(before.flatMap(doc => doc.fields)).toHaveLength(16)
+      }
       await compose('run', '--rm', '--no-deps', 'seed')
       expect(await versions()).toEqual(expected)
+      if (recorded) expect(await readSeed()).toEqual(before)
     } finally {
       await close()
     }

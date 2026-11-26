@@ -51,6 +51,23 @@ it('rejects refusal and incomplete recordings instead of manufacturing gaps', ()
     }),
   ).toThrow()
 })
+it.each([
+  [{ input_tokens: 9, output_tokens: 0 }, { input_tokens: 9, output_tokens: 0 }],
+  [{ input_tokens: 0 }, { input_tokens: 0 }],
+  [undefined, null],
+] as const)('audits reported usage when the SDK rejects malformed model output', async (usage, expected) => {
+  const raw = {
+    ...body,
+    usage,
+    output: [{ ...body.output[0], content: [{ type: 'output_text', text: 'invalid JSON', annotations: [] }] }],
+  }
+  await expect(
+    extractWithOpenAI('invoice', ['INV-01'], {
+      apiKey: 'local',
+      fetch: async () => Response.json(raw),
+    }),
+  ).rejects.toMatchObject({ code: 'MODEL_OUTPUT_INVALID', audit: { usage: expected } })
+})
 it('records temporary provider errors without retrying within the SDK', async () => {
   const fetchImpl = vi.fn(
     async () =>
