@@ -2,6 +2,25 @@ import { expect, test } from '@playwright/test'
 
 test.use({ locale: 'es-AR' })
 
+test('opens an invoice source from the mobile collection menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await page.getByRole('navigation').getByRole('link', { name: 'Invoices' }).click()
+  await expect(page.getByRole('heading', { name: 'Invoices', exact: true })).toBeVisible()
+  await expect(page.locator('.scrim')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Needs review' }).click()
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await page.getByRole('link', { name: 'Invoice — Meridian Office Supplies', exact: true }).click()
+  const sourceButton = page.getByRole('button', { name: 'Source text' })
+  await sourceButton.click()
+  const source = page.getByRole('dialog', { name: /Source text/ })
+  await expect(source.getByRole('heading', { name: 'Page 1', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(source).toHaveCount(0)
+  await expect(sourceButton).toBeFocused()
+})
+
 test('only changed invoice evidence needs a new decision', async ({ page }) => {
   const libraryRequest = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/documents')
   await page.goto('/')

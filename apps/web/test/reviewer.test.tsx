@@ -120,12 +120,18 @@ describe('review workspace', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Correct value' }))
     const draft = within(row).getByLabelText('Corrected value (USD)') as HTMLInputElement
     fireEvent.change(draft, { target: { value: '6000.10' } })
+    fireEvent.change(within(row).getByLabelText(/Note/), { target: { value: 'Draft note' } })
     fireEvent.click(within(row).getByRole('button', { name: 'Save correction' }))
     await screen.findByRole('alert')
     expect(draft.value).toBe('6000.10')
     expect(screen.getByRole('link', { name: 'Open current version' }).getAttribute('href')).toBe(
       '/documents/doc-1/versions/2',
     )
+    fireEvent.click(within(row).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(row).getByRole('button', { name: 'Correct value' }))
+    expect((within(row).getByLabelText('Corrected value (USD)') as HTMLInputElement).value).toBe('5230.29')
+    expect((within(row).getByLabelText(/Note/) as HTMLInputElement).value).toBe('')
+    expect(within(row).queryByRole('alert')).toBeNull()
   })
 
   it('shows the absence reason, confirms it, and refreshes the visible review group', async () => {
