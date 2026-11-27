@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "hooks:install": "git config --local core.hooksPath .githooks",
     "build": "turbo run build",
     "lint": "turbo run lint && eslint tests --max-warnings=0",
     "typecheck": "turbo run typecheck && tsc --noEmit -p tests/tsconfig.json",

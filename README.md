@@ -55,6 +55,7 @@ Use Node 24, pnpm 10 and Docker with Compose. From the repository root:
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm hooks:install
 pnpm build
 pnpm typecheck
 pnpm lint
@@ -63,6 +64,8 @@ pnpm test:coverage
 pnpm test:e2e
 RUN_RECOVERY=1 pnpm exec vitest run --config tests/vitest.config.ts tests/recovery/stack.test.ts
 ```
+
+Run `pnpm hooks:install` once per clone to enable staged checks and Conventional Commit validation. [Commit rules](CONTRIBUTING.md)
 
 The coverage command starts dedicated Postgres and Redis containers, runs the integration tests and writes an HTML report to `coverage/index.html`. It enforces 80% line coverage. For integration tests with an existing test database, set `TEST_DATABASE_URL` and `TEST_REDIS_URL` before running `pnpm test`.
 

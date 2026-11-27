@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+subject=$(git stripspace --strip-comments < "$1" | sed -n '1p')
+case "$subject" in
+  'Merge '*|'Revert "'*'"'|'fixup! '?*|'squash! '?*|'amend! '?*) exit 0 ;;
+esac
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+if ! printf '%s\n' "$subject" | LC_ALL=C grep -Eq "^($types)(\([a-z0-9][a-z0-9./_-]*\))?!?: [^[:space:]].*$"; then
+  echo 'Use type(scope): description, for example: fix(api): reject empty uploads' >&2
+  echo "Allowed types: $types. Scope is optional. Use ! for a breaking change." >&2
+  exit 1
+fi
