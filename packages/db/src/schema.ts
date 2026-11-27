@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { documentTypeValues } from '@lomi/contracts/document-type'
 import { extractionStatusValues } from '@lomi/contracts/extraction-status'
+import { fieldTypeValues } from '@lomi/contracts/field-type'
 import type { ReviewInput } from '@lomi/contracts/review-input'
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -108,7 +109,7 @@ export const extractedValues = pgTable('extracted_values', {
   id: uuid('id').primaryKey().defaultRandom(),
   versionId: uuid('version_id').notNull(),
   fieldKey: text('field_key').notNull(),
-  fieldType: text('field_type', { enum: ['string', 'date', 'money', 'number', 'percent'] }).notNull(),
+  fieldType: text('field_type', { enum: fieldTypeValues }).notNull(),
   value: fieldValue('value'),
   page: integer('page'),
   quote: text('quote'),

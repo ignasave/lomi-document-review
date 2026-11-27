@@ -4,25 +4,23 @@ import { Trans, useTranslation } from 'react-i18next'
 import { formatValue, reviewLabel } from '../presentation'
 
 function PreviousReading({
-  fieldKey,
   previous,
 }: {
-  fieldKey: string
   previous: NonNullable<ReviewField['previous']>
 }) {
   const { t } = useTranslation()
-  const { value, review } = previous
+  const { fieldType, value, review } = previous
   return (
     <div className="previous">
       <CornerUpLeft size={14} />
       <span>{t('field.previous')}</span>
-      <b>{formatValue(fieldKey, value)}</b>
+      <b>{formatValue(fieldType, value)}</b>
       {review?.action === 'correct' ? (
         <>
           {' '}·{' '}
           <Trans
             i18nKey="field.correctedTo"
-            components={{ amount: <b>{formatValue(fieldKey, review.effectiveValue)}</b> }}
+            components={{ amount: <b>{formatValue(fieldType, review.effectiveValue)}</b> }}
           />
           {review.sourceReviewId && <> · {t('decisions.carried')}</>}
         </>
@@ -36,14 +34,14 @@ function PreviousReading({
 
 export function FieldReading({ field, label }: { field: ReviewField; label: string }) {
   const { t } = useTranslation()
-  const { fieldKey, review, previous } = field
+  const { fieldType, review, previous } = field
   const inherited = Boolean(review?.sourceReviewId)
   return (
     <>
       <div className="field-grid">
         <div className="field-main">
           <div className="field-label">{label}</div>
-          <strong className="field-value">{formatValue(fieldKey, field.effectiveValue)}</strong>
+          <strong className="field-value">{formatValue(fieldType, field.effectiveValue)}</strong>
           {review && (
             <span className={'decision' + (inherited ? ' carried' : '')}>
               {inherited ? <Link2 size={12} /> : <Check size={12} />} {reviewLabel(review)}
@@ -52,7 +50,7 @@ export function FieldReading({ field, label }: { field: ReviewField; label: stri
           {review?.action === 'correct' && (
             <details className="model-reading">
               <summary>{t('field.original')}</summary>
-              <p>{formatValue(fieldKey, field.value)}</p>
+              <p>{formatValue(fieldType, field.value)}</p>
             </details>
           )}
           {review?.note && (
@@ -72,7 +70,7 @@ export function FieldReading({ field, label }: { field: ReviewField; label: stri
           )}
         </div>
       </div>
-      {!inherited && previous && <PreviousReading fieldKey={fieldKey} previous={previous} />}
+      {!inherited && previous && <PreviousReading previous={previous} />}
     </>
   )
 }

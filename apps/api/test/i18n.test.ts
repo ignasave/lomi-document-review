@@ -65,7 +65,7 @@ it('translates known saved diagnostics and preserves document content and unknow
     extractionSource: null, versions: [1], retryable: true, pages: ['The source page.'],
     error: { code: 'MODEL_OUTPUT_INVALID', message: en.modelOutputMissing },
     fields: [{
-      id: 'field', fieldKey: 'amount', value: null, effectiveValue: null, page: null,
+      id: 'field', fieldKey: 'amount', fieldType: 'money', value: null, effectiveValue: null, page: null,
       quote: null, gapReason: en.quoteMissing, review: null, previous: null,
     }],
   }

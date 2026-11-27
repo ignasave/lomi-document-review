@@ -1,5 +1,8 @@
+import { parseCalendarDate } from '@lomi/contracts/calendar-date'
+import type { FieldType } from '@lomi/contracts/field-type'
+
 export interface ReviewableField {
-  type: 'string' | 'date' | 'money' | 'number' | 'percent'
+  type: FieldType
   value: string | number | null
 }
 
@@ -14,11 +17,7 @@ export type ManualReview =
 
 function correctionAllowed(type: ReviewableField['type'], value: string | number) {
   if (type === 'string') return typeof value === 'string' && value.trim().length > 0
-  if (type === 'date') {
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-    const parsed = new Date(value + 'T00:00:00.000Z')
-    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
-  }
+  if (type === 'date') return typeof value === 'string' && parseCalendarDate(value) !== null
   return (
     typeof value === 'number' &&
     Number.isFinite(value) &&

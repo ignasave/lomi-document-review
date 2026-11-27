@@ -107,9 +107,10 @@ export const en = {
   },
   value: {
     absent: 'No value found',
-    money: '{{amount, currency}}',
-    number: '{{amount, number}}',
-    date: '{{date, datetime}}',
+    money: '{{amount, currency(USD)}}',
+    number: '{{amount, number(maximumSignificantDigits: 21)}}',
+    percent: '{{amount, number(style: unit; unit: percent; maximumSignificantDigits: 21)}}',
+    date: '{{date, datetime(year: numeric; month: short; day: numeric; timeZone: UTC)}}',
   },
   decisions: {
     pending: 'Pending',

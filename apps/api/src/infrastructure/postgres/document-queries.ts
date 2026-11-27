@@ -43,11 +43,12 @@ function documentSummaries(database: typeof db) {
 // Compare a field with the same key on the previous version, including either review's correction.
 function reviewFields(versionId: string, documentId: string, version: number) {
   return sql`
-    SELECT f.id,f.field_key AS "fieldKey",f.value,coalesce(r.corrected_value,f.value) AS "effectiveValue",
+    SELECT f.id,f.field_key AS "fieldKey",f.field_type AS "fieldType",
+      f.value,coalesce(r.corrected_value,f.value) AS "effectiveValue",
       f.page,f.quote,f.gap_reason AS "gapReason",
       CASE WHEN r.id IS NOT NULL THEN jsonb_build_object('valueId',f.id,'action',r.action,
         'effectiveValue',coalesce(r.corrected_value,f.value),'note',r.note,'sourceReviewId',r.source_review_id) END AS review,
-      CASE WHEN pf.id IS NOT NULL THEN jsonb_build_object('value',pf.value,'review',
+      CASE WHEN pf.id IS NOT NULL THEN jsonb_build_object('fieldType',pf.field_type,'value',pf.value,'review',
         CASE WHEN pr.id IS NOT NULL THEN jsonb_build_object('valueId',pf.id,'action',pr.action,
           'effectiveValue',coalesce(pr.corrected_value,pf.value),'note',pr.note,'sourceReviewId',pr.source_review_id) END)
       END AS previous

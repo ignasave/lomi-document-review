@@ -213,10 +213,15 @@ describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
     expect(stale.json()).toMatchObject({ code: 'VERSION_NOT_CURRENT', currentVersion: 2 })
     const old = (await app.inject('/documents/' + documentId + '/versions/1')).json()
     expect(old.fields.find((f: { id: string }) => f.id === field)).toMatchObject({
+      fieldType: 'percent',
       value: 42,
       effectiveValue: 0,
       quote: '42 percent',
       page: 1,
+    })
+    expect(old.fields.find((f: { id: string }) => f.id === gap)).toMatchObject({
+      fieldType: 'money',
+      value: null,
     })
 
     const newVersion = (
@@ -234,8 +239,9 @@ describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
     )
     const latest = (await app.inject('/documents/' + documentId)).json()
     expect(latest.fields[0]).toMatchObject({
+      fieldType: 'percent',
       effectiveValue: 0,
-      previous: { value: 42, review: { action: 'correct', effectiveValue: 0 } },
+      previous: { fieldType: 'percent', value: 42, review: { action: 'correct', effectiveValue: 0 } },
     })
     expect((await app.inject('/documents/' + documentId + '/progress')).json()).toMatchObject({
       corrected: 0,
@@ -245,6 +251,15 @@ describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
       .json()
       .find((d: { id: string }) => d.id === documentId)
     expect(summary).toMatchObject({ version: 2, progress: { carriedOver: 1 } })
+
+    await db.query(
+      `INSERT INTO extracted_values (version_id,field_key,field_type,value,page,quote)
+       VALUES ($1,'median_household_income','number','0',1,'0')`,
+      [newVersion],
+    )
+    const current = (await app.inject('/documents/' + documentId)).json()
+    expect(current.fields.find((f: { fieldKey: string }) => f.fieldKey === 'median_household_income'))
+      .toMatchObject({ fieldType: 'number', value: 0, previous: { fieldType: 'money', value: null } })
   })
 
   it.each(['upload-first', 'review-first'])(

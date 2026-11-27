@@ -27,6 +27,7 @@ const detail: DocumentDetail = {
     {
       id: 'f-total',
       fieldKey: 'total_amount',
+      fieldType: 'money',
       value: 523029,
       effectiveValue: 523029,
       quote: 'Total due: $5,230.29',
@@ -92,6 +93,29 @@ describe('review workspace', () => {
     app('/')
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('The server returned an unexpected response.')
+  })
+
+  it('preserves every cent when opening and saving a large correction', async () => {
+    const cents = Number.MAX_SAFE_INTEGER - 1
+    const field = { ...detail.fields[0], fieldKey: 'custom_amount', value: cents, effectiveValue: cents }
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return Response.json({
+          valueId: field.id, action: 'correct', effectiveValue: cents, note: null, sourceReviewId: null,
+        })
+      }
+      return Response.json({ ...detail, fields: [field] })
+    })
+    vi.stubGlobal('fetch', fetch)
+    app('/documents/doc-1')
+    const row = within(await screen.findByRole('article', { name: 'Custom amount' }))
+    expect(row.getByText('$90,071,992,547,409.90')).toBeTruthy()
+    fireEvent.click(row.getByRole('button', { name: 'Correct value' }))
+    expect((row.getByLabelText('Corrected value (USD)') as HTMLInputElement).value).toBe('90071992547409.90')
+    fireEvent.click(row.getByRole('button', { name: 'Save correction' }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/values/f-total/review', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ action: 'correct', value: cents }),
+    })))
   })
 
   it('retains a correction draft when a newer version wins the race', async () => {
@@ -252,14 +276,17 @@ describe('review workspace', () => {
     })
   })
 
-  it('shows both the original extraction and the human correction when a revised value changed', async () => {
+  it('uses each version’s field type for the original extraction and human correction', async () => {
     const fields = [
       {
         ...detail.fields[0],
+        fieldKey: 'adjusted_total',
+        fieldType: 'number',
         value: 612645,
         effectiveValue: 612645,
-        quote: 'Total due: $6,126.45',
+        quote: 'Adjusted total: 612,645 units',
         previous: {
+          fieldType: 'money',
           value: 523029,
           review: {
             action: 'correct',
@@ -276,7 +303,8 @@ describe('review workspace', () => {
       vi.fn(async () => Response.json({ ...detail, version: 2, versions: [2, 1], fields })),
     )
     app('/documents/doc-1')
-    const row = await screen.findByRole('article', { name: 'Total amount' })
+    const row = await screen.findByRole('article', { name: 'Adjusted total' })
+    expect(row.textContent).toContain('612,645')
     expect(row.textContent).toContain('$5,230.29')
     expect(row.textContent).toContain('$5,200.00')
     expect(row.textContent).toContain('Verified discount')

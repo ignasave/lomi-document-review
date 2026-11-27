@@ -1,73 +1,43 @@
+import { parseCalendarDate } from '@lomi/contracts/calendar-date'
+import type { FieldType } from '@lomi/contracts/field-type'
+import { centsToDollars, parseDollars } from '@lomi/contracts/money'
 import type { ReviewField } from '@lomi/contracts/review-field'
 import type { ReviewProgress } from '@lomi/contracts/review-progress'
 import { i18n } from '../i18n'
 import { en } from '../locales/en'
-import expected from '../../../../fixtures/expected-fields.json'
 
-const fieldTypes = new Map(
-  Object.values(expected)
-    .flat()
-    .map((f) => [f.field, f.type]),
-)
-export const kindOf = (fieldKey: string) => fieldTypes.get(fieldKey) ?? 'string'
 export function fieldLabel(key: string) {
   if (Object.hasOwn(en.fields, key)) return i18n.t(`fields.${key as keyof typeof en.fields}`)
   return key.charAt(0).toUpperCase() + key.slice(1).replaceAll('_', ' ')
 }
 
-export function formatValue(key: string, value: string | number | null) {
+export function formatValue(type: FieldType, value: string | number | null) {
   if (value === null) return i18n.t('value.absent')
-  const kind = kindOf(key)
   if (typeof value === 'number') {
-    if (kind === 'money') {
-      return i18n.t('value.money', { amount: value / 100, formatParams: { amount: { currency: 'USD' } } })
-    }
-    return i18n.t('value.number', {
-      amount: value,
-      formatParams: {
-        amount: {
-          ...(kind === 'percent' && { style: 'unit', unit: 'percent' }),
-          maximumSignificantDigits: 21,
-        },
-      },
-    })
+    if (type === 'money') return i18n.t('value.money', { amount: centsToDollars(value) })
+    return i18n.t(type === 'percent' ? 'value.percent' : 'value.number', { amount: value === 0 ? 0 : value })
   }
-  if (kind === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const date = new Date(value + 'T00:00:00Z')
-    if (!Number.isNaN(date.getTime())) {
-      return i18n.t('value.date', {
-        date,
-        formatParams: { date: { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' } },
-      })
-    }
+  if (type === 'date') {
+    const date = parseCalendarDate(value)
+    if (date) return i18n.t('value.date', { date })
   }
   return value
 }
-export function parseCorrection(key: string, text: string): string | number {
-  const value = text.trim(),
-    kind = kindOf(key)
+
+export function parseCorrection(type: FieldType, text: string): string | number {
+  const value = text.trim()
   if (!value) throw new Error(i18n.t('errors.required'))
-  if (kind === 'money') {
-    if (!/^-?\d+(?:\.\d{1,2})?$/.test(value))
-      throw new Error(i18n.t('errors.money'))
-    const [whole, fraction = ''] = value.replace(/^-/, '').split('.')
-    const cents =
-      (Number(whole) * 100 + Number(fraction.padEnd(2, '0'))) * (value.startsWith('-') ? -1 : 1)
-    if (!Number.isSafeInteger(cents)) throw new Error(i18n.t('errors.overflow'))
+  if (type === 'money') {
+    const cents = parseDollars(value)
+    if (cents === 'invalid') throw new Error(i18n.t('errors.money'))
+    if (cents === 'overflow') throw new Error(i18n.t('errors.overflow'))
     return cents
   }
-  if (kind === 'date') {
-    const date = new Date(value + 'T00:00:00Z')
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-      !Number.isFinite(date.getTime()) ||
-      date.toISOString().slice(0, 10) !== value
-    )
-      throw new Error(i18n.t('errors.date'))
-  }
-  if (kind === 'number' || kind === 'percent') {
-    if (!Number.isFinite(Number(value))) throw new Error(i18n.t('errors.number'))
-    return Number(value)
+  if (type === 'date' && !parseCalendarDate(value)) throw new Error(i18n.t('errors.date'))
+  if (type === 'number' || type === 'percent') {
+    const number = Number(value)
+    if (!Number.isFinite(number)) throw new Error(i18n.t('errors.number'))
+    return number === 0 ? 0 : number
   }
   return value
 }

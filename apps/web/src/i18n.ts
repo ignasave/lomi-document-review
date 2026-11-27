@@ -5,6 +5,8 @@ import { en } from './locales/en'
 declare module 'i18next' {
   interface CustomTypeOptions {
     resources: { translation: typeof en }
+    // Intl.NumberFormat accepts decimal strings and preserves their exact cents.
+    interpolationFormatTypeMap: { currency: string }
   }
 }
 

@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import { centsToDollars } from '@lomi/contracts/money'
 import type { ReviewField } from '@lomi/contracts/review-field'
 import type { ReviewInput } from '@lomi/contracts/review-input'
-import { kindOf, parseCorrection } from '../presentation'
+import { parseCorrection } from '../presentation'
 
 interface CorrectionFormProps {
   field: ReviewField
@@ -13,11 +14,11 @@ interface CorrectionFormProps {
 
 export function CorrectionForm({ field, saveDisabled, onSave, onCancel }: CorrectionFormProps) {
   const { t } = useTranslation()
-  const kind = kindOf(field.fieldKey)
+  const { fieldType } = field
   const [draft, setDraft] = useState(() => {
     const value = field.effectiveValue
     if (value === null) return ''
-    if (kind === 'money' && typeof value === 'number') return (value / 100).toFixed(2)
+    if (fieldType === 'money' && typeof value === 'number') return centsToDollars(value)
     return String(value)
   })
   const [note, setNote] = useState(field.review?.note ?? '')
@@ -27,7 +28,7 @@ export function CorrectionForm({ field, saveDisabled, onSave, onCancel }: Correc
     event.preventDefault()
     if (saveDisabled) return
     try {
-      const value = parseCorrection(field.fieldKey, draft)
+      const value = parseCorrection(fieldType, draft)
       const trimmedNote = note.trim()
       onSave({ action: 'correct', value, ...(trimmedNote && { note: trimmedNote }) })
       setMessage('')
@@ -39,16 +40,16 @@ export function CorrectionForm({ field, saveDisabled, onSave, onCancel }: Correc
   return (
     <form className="correction" onSubmit={submit}>
       <label>
-        {kind === 'money'
+        {fieldType === 'money'
           ? t('field.correctedMoney')
-          : kind === 'percent'
+          : fieldType === 'percent'
             ? t('field.correctedPercent')
             : t('field.correctedValue')}
         <input
           autoFocus
           required
-          type={kind === 'date' ? 'date' : 'text'}
-          inputMode={['money', 'percent', 'number'].includes(kind) ? 'decimal' : undefined}
+          type={fieldType === 'date' ? 'date' : 'text'}
+          inputMode={['money', 'percent', 'number'].includes(fieldType) ? 'decimal' : undefined}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
