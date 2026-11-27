@@ -4,6 +4,15 @@ import { documentTypeSchema, type DocumentType } from '@lomi/contracts/document-
 import { ApiError } from './errors.js'
 
 export const MAX_PDF_BYTES = 10 * 1024 * 1024
+// Allow room for the multipart envelope around a maximum-size PDF.
+export const MAX_UPLOAD_BODY_BYTES = MAX_PDF_BYTES + 64 * 1024
+export const multipartLimits = {
+  fileSize: MAX_PDF_BYTES + 1,
+  files: 1,
+  fields: 2,
+  parts: 4,
+  fieldSize: 4096,
+}
 
 export interface PdfUpload {
   file: Buffer

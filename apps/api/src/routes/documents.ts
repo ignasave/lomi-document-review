@@ -8,6 +8,7 @@ import { reviewProgressSchema } from '@lomi/contracts/review-progress'
 import { uploadAcceptedSchema } from '@lomi/contracts/upload-accepted'
 import { appendVersion, createDocument, listDocuments, readDetail, readProgress, retryVersion } from '../documents.js'
 import { errors } from '../errors.js'
+import { uploadSchemaTransform } from '../schemas/upload.js'
 import { readUpload } from '../upload.js'
 
 const docParams = z.object({ id: z.string().min(1) })
@@ -18,6 +19,7 @@ const documentRoutes: FastifyPluginAsyncZod = async (api) => {
   api.post(
     '/documents',
     {
+      config: { swaggerTransform: uploadSchemaTransform('document') },
       schema: {
         summary: 'Upload a PDF',
         consumes: ['multipart/form-data'],
@@ -29,6 +31,7 @@ const documentRoutes: FastifyPluginAsyncZod = async (api) => {
   api.post(
     '/documents/:id/versions',
     {
+      config: { swaggerTransform: uploadSchemaTransform('version') },
       schema: {
         summary: 'Upload a new version',
         params: docParams,
