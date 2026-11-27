@@ -1,7 +1,7 @@
 import type { FastifyRequest } from 'fastify'
 import { basename } from 'node:path'
 import { documentTypeSchema, type DocumentType } from '@lomi/contracts/document-type'
-import { ApiError } from './errors.js'
+import { ApiError } from './errors.ts'
 
 export const MAX_PDF_BYTES = 10 * 1024 * 1024
 // Allow room for the multipart envelope around a maximum-size PDF.

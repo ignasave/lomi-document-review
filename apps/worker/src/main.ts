@@ -1,6 +1,6 @@
 import { pool } from '@lomi/db/client'
-import { startQueueWorker } from './queue.js'
-import { runAttempt } from './run-attempt.js'
+import { startQueueWorker } from './queue.ts'
+import { runAttempt } from './run-attempt.ts'
 
 const worker = startQueueWorker(process.env.REDIS_URL ?? 'redis://localhost:6379', runAttempt)
 console.log('Extraction worker started.')

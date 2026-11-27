@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import pg from 'pg'
 import { expect, it } from 'vitest'
 import { runMigrations } from '@lomi/db/migrate'
-import { MODEL, PROMPT_VERSION } from '../src/openai.js'
-import { publishRecordings } from '../src/recording.js'
-import { seedDocuments } from '../src/seed.js'
+import { MODEL, PROMPT_VERSION } from '../src/openai.ts'
+import { publishRecordings } from '../src/recording.ts'
+import { seedDocuments } from '../src/seed.ts'
 
 // A one-page PDF containing only this test's invented text.
 function pdfPage(text: string) {

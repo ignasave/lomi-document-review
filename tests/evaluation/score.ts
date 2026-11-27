@@ -1,5 +1,5 @@
-import type { EvidenceCandidate } from '../../packages/contracts/src/evidence-candidate.js'
-import type { ValidatedField } from '../../packages/contracts/src/validated-field.js'
+import type { EvidenceCandidate } from '../../packages/contracts/src/evidence-candidate.ts'
+import type { ValidatedField } from '../../packages/contracts/src/validated-field.ts'
 
 type Value = string | number | null
 const normalize = (value: unknown) =>

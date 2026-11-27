@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { Queue } from 'bullmq'
 import type { ValidatedField } from '@lomi/contracts/validated-field'
 import type { VersionJob } from '@lomi/contracts/version-job'
-import { ExtractionError, type ExtractionAudit } from '../src/errors.js'
+import { ExtractionError, type ExtractionAudit } from '../src/errors.ts'
 
 const audit: ExtractionAudit = {
   request: { model: 'test' },
@@ -26,8 +26,8 @@ const f: ValidatedField = {
 const docs: string[] = []
 const testUrl = process.env.TEST_DATABASE_URL
 let db: typeof import('@lomi/db/client')
-let attempts: typeof import('../src/attempts.js')
-let runtime: typeof import('../src/run-attempt.js')
+let attempts: typeof import('../src/attempts.ts')
+let runtime: typeof import('../src/run-attempt.ts')
 
 async function addDocument() {
   const id = 'worker-test-' + randomUUID()
@@ -60,8 +60,8 @@ describe.skipIf(!testUrl)('durable extraction with Postgres', () => {
     db = await import('@lomi/db/client')
     const { runMigrations } = await import('@lomi/db/migrate')
     await runMigrations()
-    attempts = await import('../src/attempts.js')
-    runtime = await import('../src/run-attempt.js')
+    attempts = await import('../src/attempts.ts')
+    runtime = await import('../src/run-attempt.ts')
   })
   afterEach(async () => {
     await db.pool.query('DELETE FROM documents WHERE id=ANY($1::text[])', [docs.splice(0)])
@@ -239,7 +239,7 @@ describe.skipIf(!testUrl)('durable extraction with Postgres', () => {
   it.skipIf(!process.env.TEST_REDIS_URL)(
     'rebuilds a completely lost Redis queue from durable rows',
     async () => {
-      const { reconcileQueue, QUEUE } = await import('../src/queue.js')
+      const { reconcileQueue, QUEUE } = await import('../src/queue.ts')
       const addr = new URL(process.env.TEST_REDIS_URL!)
       const queue = new Queue<VersionJob>(QUEUE, {
         prefix: 'recovery-' + randomUUID(),

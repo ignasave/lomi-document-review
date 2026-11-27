@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { validateEvidence } from '../src/validate-evidence.js'
-import { canCarryReview } from '../src/carry-review.js'
+import { validateEvidence } from '../src/validate-evidence.ts'
+import { canCarryReview } from '../src/carry-review.ts'
 import type { EvidenceCandidate } from '@lomi/contracts/evidence-candidate'
 
 const pages = ['Total Due: $6,126.45\nDate due: 2025-11-13']

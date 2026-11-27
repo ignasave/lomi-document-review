@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import pg from 'pg'
 import { expect, it } from 'vitest'
-import { runMigrations } from '../src/migrate.js'
+import { runMigrations } from '../src/migrate.ts'
 
 it.skipIf(!process.env.TEST_DATABASE_URL)(
   'serializes migrations, detects modified SQL and rolls back a failed batch',

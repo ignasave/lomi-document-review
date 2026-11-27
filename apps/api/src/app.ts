@@ -3,9 +3,9 @@ import Fastify from 'fastify'
 import autoload from '@fastify/autoload'
 import multipart from '@fastify/multipart'
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod'
-import { registerErrorHandlers } from './errors.js'
-import { registerSwagger } from './plugins/swagger.js'
-import { MAX_UPLOAD_BODY_BYTES, multipartLimits } from './upload.js'
+import { registerErrorHandlers } from './errors.ts'
+import { registerSwagger } from './plugins/swagger.ts'
+import { MAX_UPLOAD_BODY_BYTES, multipartLimits } from './upload.ts'
 
 export async function buildApp() {
   const api = Fastify({

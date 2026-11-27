@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { buildApp } from '../src/app.js'
-import { MAX_PDF_BYTES } from '../src/upload.js'
+import type { buildApp } from '../src/app.ts'
+import { MAX_PDF_BYTES } from '../src/upload.ts'
 
 const url = process.env.TEST_DATABASE_URL
 describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
@@ -24,7 +24,7 @@ describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
     const { runMigrations } = await import('@lomi/db/migrate')
     await runMigrations()
     await runMigrations()
-    app = await (await import('../src/app.js')).buildApp()
+    app = await (await import('../src/app.ts')).buildApp()
   })
 
   beforeEach(async () => {

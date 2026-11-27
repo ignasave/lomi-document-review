@@ -2,7 +2,7 @@ import { Queue, Worker } from 'bullmq'
 import { versionJobSchema, type VersionJob } from '@lomi/contracts/version-job'
 import { sanitizeDatabaseError } from '@lomi/db/errors'
 import type { AttemptLease } from '@lomi/contracts/attempt-lease'
-import { claimAttempt, pendingJobs, reconcileExpired, renewLease, RENEW_MS } from './attempts.js'
+import { claimAttempt, pendingJobs, reconcileExpired, renewLease, RENEW_MS } from './attempts.ts'
 
 export const QUEUE = 'document-extraction'
 export const RECONCILE_MS = 5_000

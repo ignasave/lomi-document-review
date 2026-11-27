@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
-import { documents, recordingKey } from '../apps/worker/src/recording.js'
+import { documents, recordingKey } from '../apps/worker/src/recording.ts'
 
 describe('delivery assets', () => {
   it('includes only the prescribed version numbers and fields', async () => {

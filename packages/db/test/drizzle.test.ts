@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import pg from 'pg'
 import { expect, it } from 'vitest'
-import { createDatabase } from '../src/client.js'
-import { runMigrations } from '../src/migrate.js'
-import { documentVersions, extractedValues, reviews } from '../src/schema.js'
+import { createDatabase } from '../src/client.ts'
+import { runMigrations } from '../src/migrate.ts'
+import { documentVersions, extractedValues, reviews } from '../src/schema.ts'
 
 it.skipIf(!process.env.TEST_DATABASE_URL)(
   'reads existing PDFs and reviews after the Drizzle baseline and preserves JSON scalar types on writes',

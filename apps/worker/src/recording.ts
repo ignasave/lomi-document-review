@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { documentTypeSchema } from '@lomi/contracts/document-type'
-import { MODEL, promptVersionSchema } from './openai.js'
+import { MODEL, promptVersionSchema } from './openai.ts'
 
 export const fixtureRoot = fileURLToPath(new URL('../../../fixtures/', import.meta.url))
 const identifier = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/)

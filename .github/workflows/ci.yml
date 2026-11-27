@@ -32,6 +32,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
+      - name: Load compiled backend modules with Node
+        run: |
+          node --input-type=module <<'JS'
+          import { buildApp } from './apps/api/dist/app.js'
+          import './apps/worker/dist/run-attempt.js'
+          const app = await buildApp()
+          await app.ready()
+          await app.close()
+          JS
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm exec tsx packages/db/src/migrate.ts

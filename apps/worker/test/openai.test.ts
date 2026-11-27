@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
-import { extractWithOpenAI, parseRecordedResponse } from '../src/openai.js'
-import { validateEvidence } from '../src/validate-evidence.js'
+import { extractWithOpenAI, parseRecordedResponse } from '../src/openai.ts'
+import { validateEvidence } from '../src/validate-evidence.ts'
 
 const candidate = {
   fieldKey: 'invoice_number',

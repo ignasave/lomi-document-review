@@ -1,5 +1,5 @@
 import { extractText } from 'unpdf'
-import { ExtractionError } from './errors.js'
+import { ExtractionError } from './errors.ts'
 
 export async function readPdfPages(pdf: Uint8Array): Promise<string[]> {
   let pages: string[]

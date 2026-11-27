@@ -1,7 +1,7 @@
 import type { DocumentType } from '@lomi/contracts/document-type'
 import type { EvidenceCandidate } from '@lomi/contracts/evidence-candidate'
 import type { ValidatedField } from '@lomi/contracts/validated-field'
-import { catalog, type FieldType } from './catalog.js'
+import { catalog, type FieldType } from './catalog.ts'
 
 const words = (s: string) => s.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ')
 const months = [

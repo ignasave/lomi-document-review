@@ -3,7 +3,7 @@ import { db } from '@lomi/db/client'
 import { documents, documentVersions, extractedValues, reviews } from '@lomi/db/schema'
 import type { ReviewInput } from '@lomi/contracts/review-input'
 import type { ReviewResult } from '@lomi/contracts/review-result'
-import { ApiError, notFound } from './errors.js'
+import { ApiError, notFound } from './errors.ts'
 
 function correctionAllowed(type: string, value: string | number) {
   if (type === 'string') return typeof value === 'string' && value.trim().length > 0

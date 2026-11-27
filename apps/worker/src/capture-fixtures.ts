@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { documents, fixtureRoot, publishRecordings } from './recording.js'
-import { readPdfPages } from './read-pdf-pages.js'
-import { extractWithOfficialOpenAI, PROMPT_VERSION } from './openai.js'
+import { documents, fixtureRoot, publishRecordings } from './recording.ts'
+import { readPdfPages } from './read-pdf-pages.ts'
+import { extractWithOfficialOpenAI, PROMPT_VERSION } from './openai.ts'
 
 if (!process.env.OPENAI_API_KEY)
   throw new Error('Set OPENAI_API_KEY before capturing real model responses.')

@@ -3,8 +3,8 @@ import pg from 'pg'
 import { sql } from 'drizzle-orm'
 import { createDatabase } from '@lomi/db/client'
 import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest'
-import { buildApp } from '../src/app.js'
-import { registerErrorHandlers } from '../src/errors.js'
+import { buildApp } from '../src/app.ts'
+import { registerErrorHandlers } from '../src/errors.ts'
 
 describe('published API contract', () => {
   let app: Awaited<ReturnType<typeof buildApp>>

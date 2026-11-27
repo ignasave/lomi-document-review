@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { reviewResultSchema } from './review-result.js'
+import { reviewResultSchema } from './review-result.ts'
 
 export const reviewFieldSchema = z.object({
   id: z.string().min(1),

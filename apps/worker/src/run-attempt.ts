@@ -4,13 +4,13 @@ import { documents, documentVersions, extractedValues, reviews } from '@lomi/db/
 import type { DocumentType } from '@lomi/contracts/document-type'
 import type { ValidatedField } from '@lomi/contracts/validated-field'
 import type { AttemptLease } from '@lomi/contracts/attempt-lease'
-import { catalog } from './catalog.js'
-import { canCarryReview } from './carry-review.js'
-import { ExtractionError, type ExtractionAudit } from './errors.js'
-import { completeFailure, finishAudit, lockCurrent, recordRequest } from './attempts.js'
-import { readPdfPages } from './read-pdf-pages.js'
-import { extractWithOpenAI, MODEL } from './openai.js'
-import { validateEvidence } from './validate-evidence.js'
+import { catalog } from './catalog.ts'
+import { canCarryReview } from './carry-review.ts'
+import { ExtractionError, type ExtractionAudit } from './errors.ts'
+import { completeFailure, finishAudit, lockCurrent, recordRequest } from './attempts.ts'
+import { readPdfPages } from './read-pdf-pages.ts'
+import { extractWithOpenAI, MODEL } from './openai.ts'
+import { validateEvidence } from './validate-evidence.ts'
 
 export async function insertFields(
   tx: DbTransaction,

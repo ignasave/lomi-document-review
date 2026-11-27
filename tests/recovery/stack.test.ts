@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
-import { startTestStack, waitFor } from '../support/stack.js'
+import { startTestStack, waitFor } from '../support/stack.ts'
 import type { DocumentDetail } from '@lomi/contracts/document-detail'
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {

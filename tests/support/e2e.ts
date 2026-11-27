@@ -1,4 +1,4 @@
-import { startTestStack } from './stack.js'
+import { startTestStack } from './stack.ts'
 import type { FullConfig } from '@playwright/test'
 export default async function setup(config: FullConfig) {
   const stack = await startTestStack()

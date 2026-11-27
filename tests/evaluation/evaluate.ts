@@ -1,23 +1,23 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ValidatedField } from '../../packages/contracts/src/validated-field.js'
-import { canCarryReview } from '../../apps/worker/src/carry-review.js'
+import type { ValidatedField } from '../../packages/contracts/src/validated-field.ts'
+import { canCarryReview } from '../../apps/worker/src/carry-review.ts'
 import {
   extractWithOfficialOpenAI,
   MODEL,
   PROMPT_VERSION,
   parseRecordedResponse,
-} from '../../apps/worker/src/openai.js'
-import { readPdfPages } from '../../apps/worker/src/read-pdf-pages.js'
+} from '../../apps/worker/src/openai.ts'
+import { readPdfPages } from '../../apps/worker/src/read-pdf-pages.ts'
 import {
   documents,
   fixtureRoot,
   indexOrAbsent,
   recordingKey,
   readRecording,
-} from '../../apps/worker/src/recording.js'
-import { validateEvidence } from '../../apps/worker/src/validate-evidence.js'
-import { scoreDocument } from './score.js'
+} from '../../apps/worker/src/recording.ts'
+import { validateEvidence } from '../../apps/worker/src/validate-evidence.ts'
+import { scoreDocument } from './score.ts'
 
 const mode = process.argv[2]
 if (mode !== '--live' && mode !== '--replay') throw new Error('Select --live or --replay.')

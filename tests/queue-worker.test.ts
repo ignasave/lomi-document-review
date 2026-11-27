@@ -18,9 +18,9 @@ it.skipIf(!postgres || !redis)(
       const url = new URL(postgres!)
       url.searchParams.set('options', '-c search_path=' + schema)
       vi.stubEnv('DATABASE_URL', url.toString())
-      const { pool } = await import('../packages/db/src/client.js')
+      const { pool } = await import('../packages/db/src/client.ts')
       database = pool
-      const { runMigrations } = await import('../packages/db/src/migrate.js')
+      const { runMigrations } = await import('../packages/db/src/migrate.ts')
       await runMigrations()
       const doc = 'queue-' + randomUUID()
       await pool.query("INSERT INTO documents(id,type,title) VALUES ($1,'invoice','Broken PDF')", [doc])
@@ -28,8 +28,8 @@ it.skipIf(!postgres || !redis)(
         'INSERT INTO document_versions(document_id,version_number,pdf) VALUES ($1,1,$2) RETURNING id',
         [doc, Buffer.from('%PDF-1.7\ninvalid trailer')],
       )
-      const { startQueueWorker } = await import('../apps/worker/src/queue.js')
-      const { runAttempt } = await import('../apps/worker/src/run-attempt.js')
+      const { startQueueWorker } = await import('../apps/worker/src/queue.ts')
+      const { runAttempt } = await import('../apps/worker/src/run-attempt.ts')
       worker = startQueueWorker(redis!, runAttempt)
       await vi.waitFor(
         async () => {

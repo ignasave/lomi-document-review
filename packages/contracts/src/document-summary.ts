@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { documentTypeSchema } from './document-type.js'
-import { extractionStatusSchema } from './extraction-status.js'
-import { reviewProgressSchema } from './review-progress.js'
+import { documentTypeSchema } from './document-type.ts'
+import { extractionStatusSchema } from './extraction-status.ts'
+import { reviewProgressSchema } from './review-progress.ts'
 
 export const documentSummarySchema = z.object({
   id: z.string().min(1),

@@ -6,10 +6,10 @@ import { documentSummarySchema } from '@lomi/contracts/document-summary'
 import { extractionStatusSchema } from '@lomi/contracts/extraction-status'
 import { reviewProgressSchema } from '@lomi/contracts/review-progress'
 import { uploadAcceptedSchema } from '@lomi/contracts/upload-accepted'
-import { appendVersion, createDocument, listDocuments, readDetail, readProgress, retryVersion } from '../documents.js'
-import { errors } from '../errors.js'
-import { uploadSchemaTransform } from '../schemas/upload.js'
-import { readUpload } from '../upload.js'
+import { appendVersion, createDocument, listDocuments, readDetail, readProgress, retryVersion } from '../documents.ts'
+import { errors } from '../errors.ts'
+import { uploadSchemaTransform } from '../schemas/upload.ts'
+import { readUpload } from '../upload.ts'
 
 const docParams = z.object({ id: z.string().min(1) })
 const versionParams = docParams.extend({ version: z.coerce.number().int().positive().max(2147483647) })

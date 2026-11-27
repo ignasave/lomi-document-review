@@ -6,8 +6,8 @@ import type { DocumentDetail } from '@lomi/contracts/document-detail'
 import type { DocumentSummary } from '@lomi/contracts/document-summary'
 import type { ReviewField } from '@lomi/contracts/review-field'
 import type { UploadAccepted } from '@lomi/contracts/upload-accepted'
-import { ApiError, notFound } from './errors.js'
-import type { PdfUpload } from './upload.js'
+import { ApiError, notFound } from './errors.ts'
+import type { PdfUpload } from './upload.ts'
 
 function accepted(documentId: string, version: number): UploadAccepted {
   return { documentId, version, status: 'queued' }

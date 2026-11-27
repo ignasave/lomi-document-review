@@ -7,10 +7,10 @@ import {
   PROMPT_VERSION,
   extractWithOfficialOpenAI,
   parseRecordedResponse,
-} from '../src/openai.js'
-import { fixtureRoot, indexOrAbsent, publishRecordings, readRecording } from '../src/recording.js'
-import { readPdfPages } from '../src/read-pdf-pages.js'
-import { validateEvidence } from '../src/validate-evidence.js'
+} from '../src/openai.ts'
+import { fixtureRoot, indexOrAbsent, publishRecordings, readRecording } from '../src/recording.ts'
+import { readPdfPages } from '../src/read-pdf-pages.ts'
+import { validateEvidence } from '../src/validate-evidence.ts'
 
 const documentId = 'doc-invoice-001'
 const key = documentId + '.v1'

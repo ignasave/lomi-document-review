@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import type { EvidenceCandidate } from '../../packages/contracts/src/evidence-candidate.js'
-import { validateEvidence } from '../../apps/worker/src/validate-evidence.js'
-import { scoreDocument } from './score.js'
+import type { EvidenceCandidate } from '../../packages/contracts/src/evidence-candidate.ts'
+import { validateEvidence } from '../../apps/worker/src/validate-evidence.ts'
+import { scoreDocument } from './score.ts'
 
 it('credits a real provider gap and rejects discarded or missing guesses', () => {
   const fieldKey = 'median_household_income'

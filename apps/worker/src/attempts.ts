@@ -2,7 +2,7 @@ import { and, eq, gt, lte, sql } from 'drizzle-orm'
 import { db, type DbTransaction } from '@lomi/db/client'
 import { documentVersions as versions, extractionAttempts as attempts } from '@lomi/db/schema'
 import type { AttemptLease } from '@lomi/contracts/attempt-lease'
-import { ExtractionError, type ExtractionAudit } from './errors.js'
+import { ExtractionError, type ExtractionAudit } from './errors.ts'
 
 export const LEASE_MS = 60_000
 export const RENEW_MS = 15_000

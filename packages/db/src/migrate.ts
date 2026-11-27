@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createHash } from 'node:crypto'
-import { pool } from './client.js'
+import { pool } from './client.ts'
 
 const migrations = fileURLToPath(new URL('../migrations/', import.meta.url))
 

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { documentDetailSchema } from '@lomi/contracts/document-detail'
-import { isolatedCompose, waitFor } from './support/stack.js'
+import { isolatedCompose, waitFor } from './support/stack.ts'
 
 it('runs the browser journey in CI after installing Chromium', async () => {
   const ci = await readFile('.github/workflows/ci.yml', 'utf8')

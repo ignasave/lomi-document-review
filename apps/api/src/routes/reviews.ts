@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { apiErrorBodySchema } from '@lomi/contracts/api-error-body'
 import { reviewInputSchema } from '@lomi/contracts/review-input'
 import { reviewResultSchema } from '@lomi/contracts/review-result'
-import { errors } from '../errors.js'
-import { reviewValue } from '../reviews.js'
+import { errors } from '../errors.ts'
+import { reviewValue } from '../reviews.ts'
 
 const reviewRoutes: FastifyPluginAsyncZod = async (api) => {
   api.post(

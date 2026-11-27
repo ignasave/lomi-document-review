@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
-import { readPdfPages } from '../src/read-pdf-pages.js'
+import { readPdfPages } from '../src/read-pdf-pages.ts'
 
 it.each([
   ['invoice-001.pdf', '$5,230.29'],

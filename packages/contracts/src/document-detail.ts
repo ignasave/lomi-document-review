@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { reviewFieldSchema } from './review-field.js'
-import { documentTypeSchema } from './document-type.js'
-import { extractionStatusSchema } from './extraction-status.js'
+import { reviewFieldSchema } from './review-field.ts'
+import { documentTypeSchema } from './document-type.ts'
+import { extractionStatusSchema } from './extraction-status.ts'
 
 export const documentDetailSchema = z.object({
   id: z.string().min(1),

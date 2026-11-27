@@ -5,11 +5,11 @@ import { eq, sql } from 'drizzle-orm'
 import { createDatabase, pool } from '@lomi/db/client'
 import { sanitizeDatabaseError } from '@lomi/db/errors'
 import { documents as documentTable, documentVersions, extractionAttempts } from '@lomi/db/schema'
-import { documents, fixtureRoot, indexOrAbsent, readRecording } from './recording.js'
-import { readPdfPages } from './read-pdf-pages.js'
-import { validateEvidence } from './validate-evidence.js'
-import { parseRecordedResponse } from './openai.js'
-import { insertFields } from './run-attempt.js'
+import { documents, fixtureRoot, indexOrAbsent, readRecording } from './recording.ts'
+import { readPdfPages } from './read-pdf-pages.ts'
+import { validateEvidence } from './validate-evidence.ts'
+import { parseRecordedResponse } from './openai.ts'
+import { insertFields } from './run-attempt.ts'
 
 export async function seedDocuments(root = fixtureRoot, database = pool) {
   const index = await indexOrAbsent(root)
