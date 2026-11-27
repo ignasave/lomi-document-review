@@ -14,7 +14,7 @@ export const multipartLimits = {
   fieldSize: 4096,
 }
 
-export interface PdfUpload {
+interface PdfUpload {
   file: Buffer
   title: string
 }

@@ -2,8 +2,10 @@ import Fastify from 'fastify'
 import pg from 'pg'
 import { sql } from 'drizzle-orm'
 import { createDatabase } from '@lomi/db/client'
+import { sanitizeDatabaseError } from '@lomi/db/errors'
 import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
+import { createApiServices } from '../src/composition.ts'
 import { registerErrorHandlers } from '../src/errors.ts'
 
 describe('published API contract', () => {
@@ -55,6 +57,34 @@ describe('published API contract', () => {
     }
   })
 
+  it('preserves a version conflict from a separately loaded service', async () => {
+    const conflict = Object.assign(new Error('A newer version is available for review.'), {
+      name: 'ApplicationError',
+      code: 'VERSION_NOT_CURRENT',
+      currentVersion: 2,
+    })
+    const api = await buildApp({
+      ...createApiServices(),
+      reviews: { reviewValue: vi.fn().mockRejectedValue(conflict) },
+    })
+    try {
+      const reply = await api.inject({
+        method: 'POST',
+        url: '/values/1f315586-a30f-4b55-a18c-05686cf31f6b/review',
+        payload: { action: 'approve' },
+      })
+      expect(reply.statusCode).toBe(409)
+      expect(reply.json()).toEqual({
+        code: conflict.code,
+        message: conflict.message,
+        currentVersion: 2,
+        requestId: expect.any(String),
+      })
+    } finally {
+      await api.close()
+    }
+  })
+
   it('keeps failed SQL and bound document data out of HTTP error logs', async () => {
     const logs: string[] = []
     const api = Fastify({ logger: { stream: { write: (line) => logs.push(line) } } })
@@ -62,7 +92,7 @@ describe('published API contract', () => {
     const db = createDatabase(pool)
     const diagnostic = Object.assign(new Error('private driver detail'), { code: '22P02' })
     vi.spyOn(pool, 'query').mockRejectedValue(diagnostic)
-    registerErrorHandlers(api)
+    registerErrorHandlers(api, sanitizeDatabaseError)
     api.get('/test-failure', () => db.execute(sql`select ${'private document value'}::integer`))
     try {
       const reply = await api.inject('/test-failure')

@@ -25,6 +25,10 @@ A correction stores a typed replacement alongside the original value. Inheritanc
 
 ## Boundaries
 
+Fastify routes act as HTTP controllers. They validate multipart requests and review decisions, call application services, and map failures to HTTP responses. The document and review services define their repository interfaces and choose when a transaction begins and ends. The composition root supplies a Drizzle repository bound to that transaction. [API composition](../apps/api/src/composition.ts)
+
+For a review, the service holds the document lock while checking the current version, applying the review rules, and saving the decision. The domain rules can run against plain data in a unit test. List, progress, and detail reads use a separate query interface. The PostgreSQL adapter reads a document version and its fields in one repeatable-read snapshot. [Review use case](../apps/api/src/application/reviews.ts) · [Review rules](../apps/api/src/domain/review.ts) · [Document queries](../apps/api/src/infrastructure/postgres/document-queries.ts)
+
 The API and worker share Zod contracts and Postgres. BullMQ coordinates extraction across workers. Keeping the provider key in the worker and returning the upload immediately makes provider latency independent of the upload response. Local PDF storage in Postgres lets the API commit the bytes and version together.
 
 Drizzle describes the tables and review-progress view and runs transactions on the shared `pg` pool. Queries that compare versions use parameterized SQL where the joins and JSON projections are easier to read directly. The original SQL migrations define two deferred foreign keys for attempt ownership and review inheritance. If a future migration recreates either key, preserve its `DEFERRABLE INITIALLY DEFERRED` clause in the generated SQL.

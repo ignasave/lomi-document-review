@@ -6,7 +6,9 @@ import { documentSummarySchema } from '@lomi/contracts/document-summary'
 import { extractionStatusSchema } from '@lomi/contracts/extraction-status'
 import { reviewProgressSchema } from '@lomi/contracts/review-progress'
 import { uploadAcceptedSchema } from '@lomi/contracts/upload-accepted'
-import { appendVersion, createDocument, listDocuments, readDetail, readProgress, retryVersion } from '../documents.ts'
+import type { DocumentService } from '../application/documents.ts'
+import type { DocumentQueries } from '../application/document-queries.ts'
+import { notFound } from '../application/errors.ts'
 import { errors } from '../errors.ts'
 import { uploadSchemaTransform } from '../schemas/upload.ts'
 import { readUpload } from '../upload.ts'
@@ -15,7 +17,14 @@ const docParams = z.object({ id: z.string().min(1) })
 const versionParams = docParams.extend({ version: z.coerce.number().int().positive().max(2147483647) })
 const uploadErrors = { ...errors, 413: apiErrorBodySchema, 415: apiErrorBodySchema }
 
-const documentRoutes: FastifyPluginAsyncZod = async (api) => {
+export interface DocumentRoutesOptions {
+  documents: DocumentService
+  documentQueries: DocumentQueries
+}
+
+const documentRoutes: FastifyPluginAsyncZod<DocumentRoutesOptions> = async (
+  api, { documents, documentQueries },
+) => {
   api.post(
     '/documents',
     {
@@ -26,7 +35,7 @@ const documentRoutes: FastifyPluginAsyncZod = async (api) => {
         response: { 202: uploadAcceptedSchema, ...uploadErrors },
       },
     },
-    async (req, reply) => reply.code(202).send(await createDocument(await readUpload(req, true))),
+    async (req, reply) => reply.code(202).send(await documents.createDocument(await readUpload(req, true))),
   )
   api.post(
     '/documents/:id/versions',
@@ -40,7 +49,7 @@ const documentRoutes: FastifyPluginAsyncZod = async (api) => {
       },
     },
     async (req, reply) =>
-      reply.code(202).send(await appendVersion(req.params.id, (await readUpload(req, false)).file)),
+      reply.code(202).send(await documents.appendVersion(req.params.id, (await readUpload(req, false)).file)),
   )
   api.post(
     '/documents/:id/versions/:version/retry',
@@ -51,7 +60,7 @@ const documentRoutes: FastifyPluginAsyncZod = async (api) => {
         response: { 202: uploadAcceptedSchema, ...errors, 409: apiErrorBodySchema },
       },
     },
-    async (req, reply) => reply.code(202).send(await retryVersion(req.params.id, req.params.version)),
+    async (req, reply) => reply.code(202).send(await documents.retryVersion(req.params.id, req.params.version)),
   )
   api.get(
     '/documents',
@@ -61,7 +70,7 @@ const documentRoutes: FastifyPluginAsyncZod = async (api) => {
         response: { 200: z.array(documentSummarySchema), 500: apiErrorBodySchema },
       },
     },
-    async () => listDocuments(),
+    async () => documentQueries.listDocuments(),
   )
   api.get(
     '/documents/:id',
@@ -72,7 +81,7 @@ const documentRoutes: FastifyPluginAsyncZod = async (api) => {
         response: { 200: documentDetailSchema, ...errors },
       },
     },
-    async (req) => readDetail(req.params.id),
+    async (req) => (await documentQueries.readDetail(req.params.id)) ?? notFound('Document'),
   )
   api.get(
     '/documents/:id/versions/:version',
@@ -83,7 +92,7 @@ const documentRoutes: FastifyPluginAsyncZod = async (api) => {
         response: { 200: documentDetailSchema, ...errors },
       },
     },
-    async (req) => readDetail(req.params.id, req.params.version),
+    async (req) => (await documentQueries.readDetail(req.params.id, req.params.version)) ?? notFound('Version'),
   )
   api.get(
     '/documents/:id/progress',
@@ -100,7 +109,7 @@ const documentRoutes: FastifyPluginAsyncZod = async (api) => {
         },
       },
     },
-    async (req) => readProgress(req.params.id),
+    async (req) => (await documentQueries.readProgress(req.params.id)) ?? notFound('Document'),
   )
 }
 

@@ -47,6 +47,24 @@ describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
     expect(response.json()).toEqual([])
   })
 
+  it('returns the appropriate resource error when a document query finds no record', async () => {
+    const base = '/documents/' + randomUUID()
+    const cases = [
+      [base, 'Document'],
+      [base + '/progress', 'Document'],
+      [base + '/versions/1', 'Version'],
+    ] as const
+    for (const [path, resource] of cases) {
+      const response = await app.inject(path)
+      expect(response.statusCode).toBe(404)
+      expect(response.json()).toEqual({
+        code: 'NOT_FOUND',
+        message: resource + ' was not found.',
+        requestId: expect.any(String),
+      })
+    }
+  })
+
   it('accepts a multipart upload and a review assembled from the published OpenAPI contract', async () => {
     const { paths } = (await app.inject('/docs/json')).json()
     const uploadEndpoint = paths['/documents'].post
