@@ -9,6 +9,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "bignumber.js": "^11.1.5",
+    "date-fns": "^4.4.0",
     "zod": "^4.2"
   },
   "exports": {
