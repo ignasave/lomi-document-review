@@ -29,21 +29,21 @@ export async function readUpload(
   create: boolean,
 ): Promise<PdfUpload & { type?: DocumentType }> {
   if (!request.isMultipart())
-    throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Upload a PDF as multipart/form-data.')
+    throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', request.t('multipartRequired'))
   const fields = new Map<string, string>()
   let file: Buffer | undefined
   let filename = ''
   for await (const part of request.parts()) {
     if (part.type === 'file') {
       if (part.fieldname !== 'file' || file)
-        throw new ApiError(400, 'INVALID_UPLOAD', 'Supply exactly one file.')
+        throw new ApiError(400, 'INVALID_UPLOAD', request.t('singleFileRequired'))
       if (!['application/pdf', 'application/octet-stream'].includes(part.mimetype))
-        throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'The file must be a PDF.')
+        throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', request.t('pdfRequired'))
       file = await part.toBuffer()
       if (file.length > MAX_PDF_BYTES || part.file.truncated)
-        throw new ApiError(413, 'FILE_TOO_LARGE', 'Maximum PDF size is 10 MiB.')
+        throw new ApiError(413, 'FILE_TOO_LARGE', request.t('fileTooLarge'))
       if (file.subarray(0, 5).toString('ascii') !== '%PDF-')
-        throw new ApiError(415, 'INVALID_PDF', 'File is missing its PDF signature.')
+        throw new ApiError(415, 'INVALID_PDF', request.t('invalidPdfSignature'))
       filename = basename(part.filename.replaceAll('\\', '/')).trim()
     } else {
       if (
@@ -53,16 +53,16 @@ export async function readUpload(
         typeof part.value !== 'string' ||
         part.valueTruncated
       )
-        throw new ApiError(400, 'INVALID_UPLOAD', 'Unexpected, repeated or truncated form field.')
+        throw new ApiError(400, 'INVALID_UPLOAD', request.t('invalidFormField'))
       fields.set(part.fieldname, part.value.trim())
     }
   }
 
-  if (!file) throw new ApiError(400, 'INVALID_UPLOAD', 'A PDF file is required.')
-  const title = fields.get('title') || filename || 'Untitled document'
+  if (!file) throw new ApiError(400, 'INVALID_UPLOAD', request.t('missingFile'))
+  const title = fields.get('title') || filename || request.t('untitledDocument')
   if (!create) return { file, title }
   const docType = documentTypeSchema.safeParse(fields.get('type'))
   if (!docType.success)
-    throw new ApiError(400, 'INVALID_DOCUMENT_TYPE', 'Choose invoice, lease, or market_report.')
+    throw new ApiError(400, 'INVALID_DOCUMENT_TYPE', request.t('invalidDocumentType'))
   return { file, title, type: docType.data }
 }

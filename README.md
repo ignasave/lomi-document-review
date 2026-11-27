@@ -49,6 +49,12 @@ The upload commits the file and queued version together in Postgres, then return
 
 The worker verifies quotes against the exact text of the cited page before storing a field. For comparable field types it also checks that the quoted passage supports the proposed value. Missing or invalid evidence produces a gap with a reason. To inherit a review, it compares verified quotes for the same field across consecutive versions, trimming and collapsing whitespace. Moving a passage does not invalidate the review. A changed passage or an unconfirmed field needs human attention.
 
+## Language support
+
+English is the only API locale. The API uses `i18next` to select messages per request from the `Accept-Language` header. A missing or unsupported language falls back to English. The response identifies the selected locale with `Content-Language: en`.
+
+API clients can use the stable error `code` for control flow and display the localized `message` to the reviewer. Source passages, document values, and reviewer notes retain their original text. [API English messages](apps/api/src/locales/en.ts)
+
 ## Working with the database
 
 The API and worker use Drizzle ORM with the `pg` driver. To change the database, edit the [typed schema](packages/db/src/schema.ts) and generate a named migration, for example `pnpm --filter @lomi/db db:generate --name=add_document_reference`. Review the generated SQL and commit it with its metadata. The Compose migration service applies pending files under a PostgreSQL advisory lock and verifies the checksums of previously applied files. The Drizzle baseline records the schema installed by the first three migrations.

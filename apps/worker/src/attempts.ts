@@ -2,6 +2,7 @@ import { and, eq, gt, lte, sql } from 'drizzle-orm'
 import { db, type DbTransaction } from '@lomi/db/client'
 import { documentVersions as versions, extractionAttempts as attempts } from '@lomi/db/schema'
 import type { AttemptLease } from '@lomi/contracts/attempt-lease'
+import { extractionMessages } from '@lomi/contracts/extraction-messages'
 import { ExtractionError, type ExtractionAudit } from './errors.ts'
 
 export const LEASE_MS = 60_000
@@ -150,7 +151,7 @@ export async function reconcileExpired() {
       .limit(100)
       .for('update', { of: [versions, attempts], skipLocked: true })
     for (const version of expired) {
-      const message = 'The extraction worker stopped responding.'
+      const message = extractionMessages.attemptExpired
       await tx
         .update(attempts)
         .set({
@@ -178,7 +179,7 @@ export async function recordRequest(lease: AttemptLease, model: string, request:
     .from(versions)
     .where(currentLease(lease))
   if (result.rowCount !== 1)
-    throw new ExtractionError('ATTEMPT_EXPIRED', 'The extraction attempt is no longer current.')
+    throw new ExtractionError('ATTEMPT_EXPIRED', extractionMessages.attemptSuperseded)
 }
 
 export async function finishAudit(
@@ -211,7 +212,7 @@ export async function finishAudit(
     )
   // Roll back the enclosing transaction (including earlier INSERTs) if the lease expired during publication.
   if (result.rowCount !== 1)
-    throw new ExtractionError('ATTEMPT_EXPIRED', 'The extraction attempt is no longer current.')
+    throw new ExtractionError('ATTEMPT_EXPIRED', extractionMessages.attemptSuperseded)
 }
 
 export function completeFailure(lease: AttemptLease, err: ExtractionError) {

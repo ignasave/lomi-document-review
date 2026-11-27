@@ -9,6 +9,7 @@ import { uploadAcceptedSchema } from '@lomi/contracts/upload-accepted'
 import type { DocumentService } from '../application/documents.ts'
 import type { DocumentQueries } from '../application/document-queries.ts'
 import { notFound } from '../application/errors.ts'
+import { presentDocumentDetail } from '../presenters/document-detail.ts'
 import { errors } from '../errors.ts'
 import { uploadSchemaTransform } from '../schemas/upload.ts'
 import { readUpload } from '../upload.ts'
@@ -81,7 +82,9 @@ const documentRoutes: FastifyPluginAsyncZod<DocumentRoutesOptions> = async (
         response: { 200: documentDetailSchema, ...errors },
       },
     },
-    async (req) => (await documentQueries.readDetail(req.params.id)) ?? notFound('Document'),
+    async (req) => presentDocumentDetail(
+      (await documentQueries.readDetail(req.params.id)) ?? notFound('DOCUMENT_NOT_FOUND'), req.t,
+    ),
   )
   api.get(
     '/documents/:id/versions/:version',
@@ -92,7 +95,9 @@ const documentRoutes: FastifyPluginAsyncZod<DocumentRoutesOptions> = async (
         response: { 200: documentDetailSchema, ...errors },
       },
     },
-    async (req) => (await documentQueries.readDetail(req.params.id, req.params.version)) ?? notFound('Version'),
+    async (req) => presentDocumentDetail(
+      (await documentQueries.readDetail(req.params.id, req.params.version)) ?? notFound('VERSION_NOT_FOUND'), req.t,
+    ),
   )
   api.get(
     '/documents/:id/progress',
@@ -109,7 +114,7 @@ const documentRoutes: FastifyPluginAsyncZod<DocumentRoutesOptions> = async (
         },
       },
     },
-    async (req) => (await documentQueries.readProgress(req.params.id)) ?? notFound('Document'),
+    async (req) => (await documentQueries.readProgress(req.params.id)) ?? notFound('DOCUMENT_NOT_FOUND'),
   )
 }
 

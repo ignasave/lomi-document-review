@@ -6,6 +6,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { sanitizeDatabaseError } from '@lomi/db/errors'
 import { createApiServices } from './composition.ts'
 import { registerErrorHandlers } from './errors.ts'
+import { registerI18n } from './plugins/i18n.ts'
 import { registerSwagger } from './plugins/swagger.ts'
 import type { DocumentRoutesOptions } from './routes/documents.ts'
 import type { ReviewRoutesOptions } from './routes/reviews.ts'
@@ -18,6 +19,7 @@ export async function buildApp(services: DocumentRoutesOptions & ReviewRoutesOpt
   })
   api.setValidatorCompiler(validatorCompiler)
   api.setSerializerCompiler(serializerCompiler)
+  await registerI18n(api)
   registerErrorHandlers(api, sanitizeDatabaseError)
 
   await registerSwagger(api)

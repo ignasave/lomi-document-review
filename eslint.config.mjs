@@ -3,11 +3,11 @@ import tseslint from 'typescript-eslint'
 
 const apiAdapters = {
   group: [
-    'fastify', 'fastify-*', '@fastify/**', 'drizzle-orm', 'drizzle-orm/**', 'pg', '@lomi/db/**',
-    '**/infrastructure/**', '**/routes/**', '**/plugins/**', '**/schemas/**',
+    'fastify', 'fastify-*', '@fastify/**', 'i18next', 'drizzle-orm', 'drizzle-orm/**', 'pg', '@lomi/db/**',
+    '**/infrastructure/**', '**/routes/**', '**/plugins/**', '**/schemas/**', '**/locales/**', '**/presenters/**',
     '../app.ts', '../composition.ts', '../errors.ts', '../upload.ts',
   ],
-  message: 'Access HTTP and persistence through the application interfaces.',
+  message: 'Keep HTTP, translation, and persistence in the outer layers.',
 }
 
 export default tseslint.config(

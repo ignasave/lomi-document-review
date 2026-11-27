@@ -45,7 +45,7 @@ export function createDocumentService(inTransaction: InTransaction<DocumentRepos
 
     appendVersion(id: string, file: Uint8Array) {
       return inTransaction(async (repository) => {
-        if (!(await repository.lockDocument(id))) return notFound('Document')
+        if (!(await repository.lockDocument(id))) return notFound('DOCUMENT_NOT_FOUND')
         const version = await repository.insertNextVersion(id, file)
         return accepted(id, version)
       })
@@ -54,9 +54,9 @@ export function createDocumentService(inTransaction: InTransaction<DocumentRepos
     retryVersion(id: string, version: number) {
       return inTransaction(async (repository) => {
         const target = await repository.lockVersion(id, version)
-        if (!target) return notFound('Version')
+        if (!target) return notFound('VERSION_NOT_FOUND')
         if (!canRetryExtraction(target.status)) {
-          throw new ApplicationError('VERSION_NOT_FAILED', 'Only a failed version can be retried.')
+          throw new ApplicationError('VERSION_NOT_FAILED')
         }
         await repository.requeueVersion(target.id)
         return accepted(id, version)

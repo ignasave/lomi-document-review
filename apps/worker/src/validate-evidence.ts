@@ -1,6 +1,7 @@
 import type { DocumentType } from '@lomi/contracts/document-type'
 import type { EvidenceCandidate } from '@lomi/contracts/evidence-candidate'
 import type { ValidatedField } from '@lomi/contracts/validated-field'
+import { extractionMessages } from '@lomi/contracts/extraction-messages'
 import { catalog, type FieldType } from './catalog.ts'
 
 const words = (s: string) => s.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ')
@@ -82,16 +83,16 @@ export function validateEvidence(
     const matching = candidates.filter((candidate) => candidate.fieldKey === fieldKey)
     const candidate = matching[0]
     const gap = (reason: string) => ({ fieldKey, value: null, page: null, quote: null, reason })
-    if (!candidate) return gap('The field was not found in this version.')
-    if (matching.length !== 1) return gap('The model returned conflicting candidates for this field.')
+    if (!candidate) return gap(extractionMessages.fieldMissing)
+    if (matching.length !== 1) return gap(extractionMessages.conflictingCandidates)
     if (candidate.value === null)
-      return gap(candidate.reason?.trim() || 'The field was not found in this version.')
+      return gap(candidate.reason?.trim() || extractionMessages.fieldMissing)
     const { page, quote, value } = candidate
     if (!page || !Number.isInteger(page) || !quote?.trim() || !pages[page - 1]?.includes(quote)) {
-      return gap('The quoted passage does not occur on the cited page.')
+      return gap(extractionMessages.quoteMissing)
     }
     if (!supports(kind, value, quote))
-      return gap('The cited passage does not support the extracted value.')
+      return gap(extractionMessages.unsupportedValue)
     return { fieldKey, value, page, quote, reason: null }
   })
 }

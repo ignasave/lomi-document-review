@@ -2,6 +2,7 @@ import OpenAI from 'openai'
 import { zodTextFormat } from 'openai/helpers/zod'
 import { z } from 'zod'
 import type { DocumentType } from '@lomi/contracts/document-type'
+import { extractionMessages } from '@lomi/contracts/extraction-messages'
 import { evidenceCandidateSchema, type EvidenceCandidate } from '@lomi/contracts/evidence-candidate'
 import { catalog } from './catalog.ts'
 import { ExtractionError, type ExtractionAudit } from './errors.ts'
@@ -74,12 +75,12 @@ export function parseRecordedResponse(
     })
     .safeParse(raw)
   if (!envelope.success)
-    throw new ExtractionError('MODEL_INCOMPLETE', 'The provider returned an incomplete response.')
+    throw new ExtractionError('MODEL_INCOMPLETE', extractionMessages.modelIncomplete)
   const parts = envelope.data.output
     .filter((item) => item.type === 'message')
     .flatMap((item) => item.content ?? [])
   if (parts.some((part) => part.type === 'refusal'))
-    throw new ExtractionError('MODEL_REFUSED', 'The provider declined extraction.')
+    throw new ExtractionError('MODEL_REFUSED', extractionMessages.modelRefused)
   const text = parts
     .filter((part) => part.type === 'output_text')
     .map((part) => part.text ?? '')
@@ -90,7 +91,7 @@ export function parseRecordedResponse(
     const moneyKeys = new Set(catalog[type].filter((f) => f.type === 'money').map((f) => f.field))
     return fields.map((f) => (moneyKeys.has(f.fieldKey) ? normalizeMoney(f) : f))
   } catch {
-    throw new ExtractionError('MODEL_OUTPUT_INVALID', 'The provider returned invalid structured data.')
+    throw new ExtractionError('MODEL_OUTPUT_INVALID', extractionMessages.modelOutputInvalid)
   }
 }
 
@@ -147,7 +148,7 @@ export async function extractWithOpenAI(
   if (!apiKey?.trim())
     throw new ExtractionError(
       'PROVIDER_NOT_CONFIGURED',
-      'The extraction worker needs an OpenAI project key.',
+      extractionMessages.providerNotConfigured,
       false,
       0,
       audit(),
@@ -175,7 +176,7 @@ export async function extractWithOpenAI(
     const response = await client.responses.parse(request)
     const fields = parseRecordedResponse(type, raw)
     if (!response.output_parsed)
-      throw new ExtractionError('MODEL_OUTPUT_INVALID', 'The provider returned no structured output.')
+      throw new ExtractionError('MODEL_OUTPUT_INVALID', extractionMessages.modelOutputMissing)
     return { ...audit(), fields }
   } catch (err) {
     if (err instanceof ExtractionError)
@@ -190,7 +191,7 @@ export async function extractWithOpenAI(
           : Date.parse(header ?? '') - Date.now()
       throw new ExtractionError(
         status ? `PROVIDER_HTTP_${status}` : 'PROVIDER_CONNECTION',
-        'The extraction provider could not complete this request.',
+        extractionMessages.providerUnavailable,
         transient,
         Number.isFinite(delay) ? Math.max(0, delay) : 0,
         audit(),
@@ -198,7 +199,7 @@ export async function extractWithOpenAI(
     }
     throw new ExtractionError(
       'MODEL_OUTPUT_INVALID',
-      'The provider response could not be parsed.',
+      extractionMessages.modelOutputUnreadable,
       false,
       0,
       audit(),

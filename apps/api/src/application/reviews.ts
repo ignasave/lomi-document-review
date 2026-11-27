@@ -25,21 +25,14 @@ export function createReviewService(inTransaction: InTransaction<ReviewRepositor
     reviewValue(valueId: string, decision: ReviewDecision): Promise<ReviewResult> {
       return inTransaction(async (repository) => {
         const field = await repository.lockFieldDocument(valueId)
-        if (!field) return notFound('Field')
+        if (!field) return notFound('FIELD_NOT_FOUND')
         const currentVersion = await repository.currentVersion(field.documentId)
         if (currentVersion !== field.version) {
-          throw new ApplicationError(
-            'VERSION_NOT_CURRENT',
-            'A newer version is available for review.',
-            currentVersion,
-          )
+          throw new ApplicationError('VERSION_NOT_CURRENT', currentVersion)
         }
         const review = decideReview(field, decision)
         if (!review) {
-          throw new ApplicationError(
-            'INVALID_REVIEW',
-            'The decision or correction does not match this field.',
-          )
+          throw new ApplicationError('INVALID_REVIEW')
         }
         await repository.saveReview(valueId, review)
         return {

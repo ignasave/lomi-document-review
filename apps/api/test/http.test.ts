@@ -7,6 +7,7 @@ import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import { createApiServices } from '../src/composition.ts'
 import { registerErrorHandlers } from '../src/errors.ts'
+import { registerI18n } from '../src/plugins/i18n.ts'
 
 describe('published API contract', () => {
   let app: Awaited<ReturnType<typeof buildApp>>
@@ -58,7 +59,7 @@ describe('published API contract', () => {
   })
 
   it('preserves a version conflict from a separately loaded service', async () => {
-    const conflict = Object.assign(new Error('A newer version is available for review.'), {
+    const conflict = Object.assign(new Error('Internal diagnostic'), {
       name: 'ApplicationError',
       code: 'VERSION_NOT_CURRENT',
       currentVersion: 2,
@@ -76,7 +77,7 @@ describe('published API contract', () => {
       expect(reply.statusCode).toBe(409)
       expect(reply.json()).toEqual({
         code: conflict.code,
-        message: conflict.message,
+        message: 'A newer version is available for review.',
         currentVersion: 2,
         requestId: expect.any(String),
       })
@@ -92,6 +93,7 @@ describe('published API contract', () => {
     const db = createDatabase(pool)
     const diagnostic = Object.assign(new Error('private driver detail'), { code: '22P02' })
     vi.spyOn(pool, 'query').mockRejectedValue(diagnostic)
+    await registerI18n(api)
     registerErrorHandlers(api, sanitizeDatabaseError)
     api.get('/test-failure', () => db.execute(sql`select ${'private document value'}::integer`))
     try {

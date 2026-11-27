@@ -1,17 +1,17 @@
-export type ApplicationErrorCode = 'NOT_FOUND' | 'INVALID_REVIEW' | 'VERSION_NOT_CURRENT' | 'VERSION_NOT_FAILED'
+type MissingResource = 'DOCUMENT_NOT_FOUND' | 'VERSION_NOT_FOUND' | 'FIELD_NOT_FOUND'
+export type ApplicationErrorCode = MissingResource | 'INVALID_REVIEW' | 'VERSION_NOT_CURRENT' | 'VERSION_NOT_FAILED'
 
 export class ApplicationError extends Error {
   readonly name = 'ApplicationError'
 
   constructor(
     readonly code: ApplicationErrorCode,
-    message: string,
     readonly currentVersion?: number,
   ) {
-    super(message)
+    super(code)
   }
 }
 
-export function notFound(resource: 'Document' | 'Version' | 'Field'): never {
-  throw new ApplicationError('NOT_FOUND', resource + ' was not found.')
+export function notFound(code: MissingResource): never {
+  throw new ApplicationError(code)
 }
