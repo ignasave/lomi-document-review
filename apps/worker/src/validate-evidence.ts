@@ -1,31 +1,20 @@
+import { parseCalendarDate } from '@lomi/contracts/calendar-date'
 import type { DocumentType } from '@lomi/contracts/document-type'
 import type { EvidenceCandidate } from '@lomi/contracts/evidence-candidate'
 import type { ValidatedField } from '@lomi/contracts/validated-field'
 import { extractionMessages } from '@lomi/contracts/extraction-messages'
-import { catalog, type FieldType } from './catalog.ts'
+import { parseDollars } from '@lomi/contracts/money'
+import type { FieldType } from '@lomi/contracts/field-type'
+import { catalog } from './catalog.ts'
 
 const words = (s: string) => s.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ')
-const months = [
-  'january',
-  'february',
-  'march',
-  'april',
-  'may',
-  'june',
-  'july',
-  'august',
-  'september',
-  'october',
-  'november',
-  'december',
-]
+const monthName = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' })
 
 function includesDate(quote: string, value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const date = new Date(value + 'T00:00:00Z')
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false
+  const date = parseCalendarDate(value)
+  if (!date) return false
   if (quote.includes(value)) return true
-  const month = months[date.getUTCMonth()]
+  const month = monthName.format(date)
   const m = date.getUTCMonth() + 1
   const d = date.getUTCDate()
   const y = date.getUTCFullYear()
@@ -47,10 +36,9 @@ function includesMoney(quote: string, cents: number): boolean {
     // A decimal percentage is not a bare monetary amount.
     if (!g.currency && !g.unit && /^(%|percent\b)/i.test(quote.slice(match.index! + match[0].length)))
       continue
-    const units = Number(g.amount.replaceAll(',', ''))
-    const fraction = Number((g.fraction ?? '').slice(1).padEnd(2, '0'))
-    const amount = (units * 100 + fraction) * (g.sign || g.postSign || (g.open && g.close) ? -1 : 1)
-    if (amount === cents) return true
+    const negative = g.sign || g.postSign || (g.open && g.close)
+    const dollars = (negative ? '-' : '') + g.amount.replaceAll(',', '') + (g.fraction ?? '')
+    if (parseDollars(dollars) === cents) return true
   }
   return false
 }

@@ -60,6 +60,14 @@ describe('version-scoped evidence', () => {
     ).toBeNull()
   })
   it.each([
+    ['February 29th, 2024', '2024-02-29', '2024-02-29'],
+    ['2025-02-30', '2025-02-30', null],
+  ] as const)('validates the calendar date in the passage %s', (quote, value, expected) => {
+    const candidate = { ...total, fieldKey: 'due_date', quote, value }
+    const fields = validateEvidence('invoice', [candidate.quote], [candidate])
+    expect(fields.find((field) => field.fieldKey === 'due_date')?.value).toBe(expected)
+  })
+  it.each([
     ['Unit price: USD 12.345', 1234],
     ['Change: 1,200.045 percent', 120004],
   ] as const)('rejects a monetary candidate based on a truncated amount in %s', (quote, value) => {

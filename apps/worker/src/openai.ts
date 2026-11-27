@@ -3,6 +3,7 @@ import { zodTextFormat } from 'openai/helpers/zod'
 import { z } from 'zod'
 import type { DocumentType } from '@lomi/contracts/document-type'
 import { extractionMessages } from '@lomi/contracts/extraction-messages'
+import { parseDollars } from '@lomi/contracts/money'
 import { evidenceCandidateSchema, type EvidenceCandidate } from '@lomi/contracts/evidence-candidate'
 import { catalog } from './catalog.ts'
 import { ExtractionError, type ExtractionAudit } from './errors.ts'
@@ -43,12 +44,9 @@ function extractionSchema(type: DocumentType, version: PromptVersion = PROMPT_VE
 
 function normalizeMoney(field: EvidenceCandidate): EvidenceCandidate {
   if (typeof field.value !== 'string') return field
-  const decimal = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(field.value)
-  // Keep malformed text as the proposed value. The evidence validator rejects it as a
-  // nonnumeric money candidate and the evaluator can distinguish it from a reported absence.
-  if (!decimal) return field
-  const cents = Number(decimal[1] + decimal[2] + (decimal[3] ?? '').padEnd(2, '0'))
-  return Number.isSafeInteger(cents) ? { ...field, value: cents } : field
+  const cents = parseDollars(field.value)
+  // Preserve invalid proposals so evidence validation can distinguish them from reported absences.
+  return typeof cents === 'number' ? { ...field, value: cents } : field
 }
 
 export function parseRecordedResponse(
