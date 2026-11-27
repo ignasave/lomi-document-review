@@ -1,5 +1,6 @@
-import { pool, transaction } from '@lomi/db/client'
-import type { PoolClient } from 'pg'
+import { and, eq } from 'drizzle-orm'
+import { db, type DbTransaction } from '@lomi/db/client'
+import { documents, documentVersions, extractedValues, reviews } from '@lomi/db/schema'
 import type { DocumentType } from '@lomi/contracts/document-type'
 import type { ValidatedField } from '@lomi/contracts/validated-field'
 import type { AttemptLease } from '@lomi/contracts/attempt-lease'
@@ -12,83 +13,104 @@ import { extractWithOpenAI, MODEL } from './openai.js'
 import { validateEvidence } from './validate-evidence.js'
 
 export async function insertFields(
-  db: PoolClient,
+  tx: DbTransaction,
   versionId: string,
   type: DocumentType,
   fields: ValidatedField[],
 ) {
-  const ids = new Map<string, string>()
-  const kinds = new Map(catalog[type].map((f) => [f.field, f.type]))
-  for (const f of fields) {
-    const result = await db.query(
-      `INSERT INTO extracted_values (version_id,field_key,field_type,value,page,quote,gap_reason)
-      VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7) RETURNING id`,
-      [
+  if (!fields.length) return new Map<string, string>()
+  const kinds = new Map(catalog[type].map((field) => [field.field, field.type]))
+  const inserted = await tx
+    .insert(extractedValues)
+    .values(
+      fields.map((field) => ({
         versionId,
-        f.fieldKey,
-        kinds.get(f.fieldKey),
-        f.value === null ? null : JSON.stringify(f.value),
-        f.page,
-        f.quote,
-        f.reason,
-      ],
+        fieldKey: field.fieldKey,
+        fieldType: kinds.get(field.fieldKey)!,
+        value: field.value,
+        page: field.page,
+        quote: field.quote,
+        gapReason: field.reason,
+      })),
     )
-    ids.set(f.fieldKey, result.rows[0].id)
-  }
-  return ids
+    .returning({ fieldKey: extractedValues.fieldKey, id: extractedValues.id })
+  return new Map(inserted.map((field) => [field.fieldKey, field.id]))
 }
 
-export async function publishExtraction(
+export function publishExtraction(
   lease: AttemptLease,
   type: DocumentType,
   pages: string[],
   fields: ValidatedField[],
   audit: ExtractionAudit,
 ) {
-  return transaction(async (db) => {
-    const v = await lockCurrent(db, lease)
-    if (!v) return false
-    const ids = await insertFields(db, lease.versionId, type, fields)
-    const previous = await db.query(
-      `SELECT p.pages, f.field_key,f.page,f.quote,f.value,
-      r.id AS review_id,r.source_review_id,r.action,r.corrected_value,r.note FROM document_versions p
-      JOIN extracted_values f ON f.version_id=p.id JOIN reviews r ON r.value_id=f.id
-      WHERE p.document_id=$1 AND p.version_number=$2 AND p.status='extracted'`,
-      [v.document_id, v.version_number - 1],
-    )
-    const byKey = new Map(fields.map((f) => [f.fieldKey, f]))
-    for (const prior of previous.rows) {
-      const current = byKey.get(prior.field_key)
-      if (!current || !canCarryReview(prior, current, prior.pages, pages)) continue
-      await db.query(
-        `INSERT INTO reviews(value_id,action,corrected_value,note,source_review_id)
-        VALUES ($1,$2,$3::jsonb,$4,$5)`,
-        [
-          ids.get(current.fieldKey),
-          prior.action,
-          prior.corrected_value === null ? null : JSON.stringify(prior.corrected_value),
-          prior.note,
-          prior.source_review_id ?? prior.review_id,
-        ],
+  return db.transaction(async (tx) => {
+    const version = await lockCurrent(tx, lease)
+    if (!version) return false
+    const ids = await insertFields(tx, lease.versionId, type, fields)
+    const previous = await tx
+      .select({
+        pages: documentVersions.pages,
+        fieldKey: extractedValues.fieldKey,
+        page: extractedValues.page,
+        quote: extractedValues.quote,
+        value: extractedValues.value,
+        reviewId: reviews.id,
+        sourceReviewId: reviews.sourceReviewId,
+        action: reviews.action,
+        correctedValue: reviews.correctedValue,
+        note: reviews.note,
+      })
+      .from(documentVersions)
+      .innerJoin(extractedValues, eq(extractedValues.versionId, documentVersions.id))
+      .innerJoin(reviews, eq(reviews.valueId, extractedValues.id))
+      .where(
+        and(
+          eq(documentVersions.documentId, version.documentId),
+          eq(documentVersions.versionNumber, version.versionNumber - 1),
+          eq(documentVersions.status, 'extracted'),
+        ),
       )
+    const byKey = new Map(fields.map((field) => [field.fieldKey, field]))
+    for (const prior of previous) {
+      const current = byKey.get(prior.fieldKey)
+      if (!current || !canCarryReview(prior, current, prior.pages, pages)) continue
+      await tx.insert(reviews).values({
+        valueId: ids.get(current.fieldKey)!,
+        action: prior.action,
+        correctedValue: prior.correctedValue,
+        note: prior.note,
+        sourceReviewId: prior.sourceReviewId ?? prior.reviewId,
+      })
     }
-    await db.query(
-      `UPDATE document_versions SET status='extracted',pages=$2,error_code=NULL,error_message=NULL WHERE id=$1`,
-      [lease.versionId, pages],
-    )
-    await finishAudit(db, lease, null, audit)
+    await tx
+      .update(documentVersions)
+      .set({
+        status: 'extracted',
+        pages,
+        errorCode: null,
+        errorMessage: null,
+      })
+      .where(eq(documentVersions.id, lease.versionId))
+    await finishAudit(tx, lease, null, audit)
     return true
   })
 }
 
 export async function runAttempt(lease: AttemptLease) {
-  const { rows } = await pool.query<{ pdf: Buffer; type: DocumentType }>(
-    `SELECT v.pdf,d.type FROM document_versions v
-    JOIN documents d ON d.id=v.document_id WHERE v.id=$1 AND v.current_attempt_id=$2 AND v.status='extracting'`,
-    [lease.versionId, lease.attemptId],
-  )
-  if (!rows.length) return
-  const { pdf, type } = rows[0]
+  const [version] = await db
+    .select({ pdf: documentVersions.pdf, type: documents.type })
+    .from(documentVersions)
+    .innerJoin(documents, eq(documents.id, documentVersions.documentId))
+    .where(
+      and(
+        eq(documentVersions.id, lease.versionId),
+        eq(documentVersions.currentAttemptId, lease.attemptId),
+        eq(documentVersions.status, 'extracting'),
+      ),
+    )
+  if (!version) return
+  const { pdf, type } = version
   try {
     const pages = await readPdfPages(pdf)
     const result = await extractWithOpenAI(type, pages, {

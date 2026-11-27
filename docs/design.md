@@ -27,6 +27,8 @@ A correction stores a typed replacement alongside the original value. Inheritanc
 
 The API and worker share Zod contracts and Postgres. BullMQ coordinates extraction across workers. Keeping the provider key in the worker and returning the upload immediately makes provider latency independent of the upload response. Local PDF storage in Postgres lets the API commit the bytes and version together.
 
+Drizzle describes the tables and review-progress view and runs transactions on the shared `pg` pool. Queries that compare versions use parameterized SQL where the joins and JSON projections are easier to read directly. The original SQL migrations define two deferred foreign keys for attempt ownership and review inheritance. If a future migration recreates either key, preserve its `DEFERRABLE INITIALLY DEFERRED` clause in the generated SQL.
+
 TanStack Query keys distinguish the list, current version and numbered history. A visible queued or extracting document triggers polling. Polling stops once the result is available. A successful write refreshes affected queries. The detail view derives progress from the fields it displays so that both come from the same database snapshot. A version conflict leaves the unsent correction available to the reviewer.
 
 The browser and recovery tests run the actual app against isolated Postgres and Redis containers. The HTTP provider in these tests makes retries and particular model replies reproducible. The separate live evaluation measures extraction quality against all four public PDFs.

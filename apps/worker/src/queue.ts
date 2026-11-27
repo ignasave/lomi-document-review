@@ -1,5 +1,6 @@
 import { Queue, Worker } from 'bullmq'
 import { versionJobSchema, type VersionJob } from '@lomi/contracts/version-job'
+import { sanitizeDatabaseError } from '@lomi/db/errors'
 import type { AttemptLease } from '@lomi/contracts/attempt-lease'
 import { claimAttempt, pendingJobs, reconcileExpired, renewLease, RENEW_MS } from './attempts.js'
 
@@ -43,23 +44,27 @@ export function startQueueWorker(
   const queue = new Queue<VersionJob>(QUEUE, {
     connection: { ...connection, maxRetriesPerRequest: 1 },
   })
-  const logError = (error: Error) => console.error('Extraction queue:', error.message)
+  const logError = (error: Error) => console.error('Extraction queue:', sanitizeDatabaseError(error).message)
   queue.on('error', logError)
   const worker = new Worker<VersionJob>(
     QUEUE,
     async (job) => {
-      const { versionId } = versionJobSchema.parse(job.data)
-      const lease = await claimAttempt(versionId)
-      if (!lease) return
-      const timer = setInterval(() => {
-        void renewLease(lease)
-          .then((renewed) => {
-            if (!renewed) clearInterval(timer)
-          })
-          .catch(logError)
-      }, RENEW_MS)
+      let timer: NodeJS.Timeout | undefined
       try {
+        const { versionId } = versionJobSchema.parse(job.data)
+        const lease = await claimAttempt(versionId)
+        if (!lease) return
+        timer = setInterval(() => {
+          void renewLease(lease)
+            .then((renewed) => {
+              if (!renewed) clearInterval(timer)
+            })
+            .catch(logError)
+        }, RENEW_MS)
         await processAttempt(lease)
+      } catch (error) {
+        // BullMQ persists a failed processor's message and stack in Redis.
+        throw sanitizeDatabaseError(error)
       } finally {
         clearInterval(timer)
       }

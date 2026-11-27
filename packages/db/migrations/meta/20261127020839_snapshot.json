@@ -1,0 +1,639 @@
+{
+  "id": "b9fd7aa5-9fda-4ed2-9957-2bdfb60fbab5",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.document_versions": {
+      "name": "document_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_number": {
+          "name": "version_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pdf": {
+          "name": "pdf",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pages": {
+          "name": "pages",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "current_attempt_id": {
+          "name": "current_attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cycle": {
+          "name": "cycle",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "attempts_used": {
+          "name": "attempts_used",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "versions_pending": {
+          "name": "versions_pending",
+          "columns": [
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"document_versions\".\"status\" = 'queued'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_versions_document_id_fkey": {
+          "name": "document_versions_document_id_fkey",
+          "tableFrom": "document_versions",
+          "tableTo": "documents",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "version_owns_current_attempt": {
+          "name": "version_owns_current_attempt",
+          "tableFrom": "document_versions",
+          "tableTo": "extraction_attempts",
+          "columnsFrom": [
+            "id",
+            "current_attempt_id"
+          ],
+          "columnsTo": [
+            "version_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_versions_document_id_version_number_key": {
+          "name": "document_versions_document_id_version_number_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "document_id",
+            "version_number"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "document_versions_version_number_check": {
+          "name": "document_versions_version_number_check",
+          "value": "\"document_versions\".\"version_number\" > 0"
+        },
+        "document_versions_status_check": {
+          "name": "document_versions_status_check",
+          "value": "\"document_versions\".\"status\" IN ('queued','extracting','extracted','failed')"
+        },
+        "document_versions_cycle_check": {
+          "name": "document_versions_cycle_check",
+          "value": "\"document_versions\".\"cycle\" > 0"
+        },
+        "document_versions_attempts_used_check": {
+          "name": "document_versions_attempts_used_check",
+          "value": "\"document_versions\".\"attempts_used\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.documents": {
+      "name": "documents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()::text"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "documents_title_check": {
+          "name": "documents_title_check",
+          "value": "length(trim(\"documents\".\"title\")) > 0"
+        },
+        "documents_type_check": {
+          "name": "documents_type_check",
+          "value": "\"documents\".\"type\" IN ('invoice','lease','market_report')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.extracted_values": {
+      "name": "extracted_values",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field_key": {
+          "name": "field_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field_type": {
+          "name": "field_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "page": {
+          "name": "page",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quote": {
+          "name": "quote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gap_reason": {
+          "name": "gap_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "extracted_values_version_id_fkey": {
+          "name": "extracted_values_version_id_fkey",
+          "tableFrom": "extracted_values",
+          "tableTo": "document_versions",
+          "columnsFrom": [
+            "version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "extracted_values_version_id_field_key_key": {
+          "name": "extracted_values_version_id_field_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version_id",
+            "field_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "extracted_values_field_type_check": {
+          "name": "extracted_values_field_type_check",
+          "value": "\"extracted_values\".\"field_type\" IN ('string','date','money','number','percent')"
+        },
+        "extracted_values_check": {
+          "name": "extracted_values_check",
+          "value": "\n    (\"extracted_values\".\"value\" IS NULL AND nullif(trim(\"extracted_values\".\"gap_reason\"),'') IS NOT NULL AND \"extracted_values\".\"page\" IS NULL AND \"extracted_values\".\"quote\" IS NULL) OR\n    (\"extracted_values\".\"value\" IS NOT NULL AND jsonb_typeof(\"extracted_values\".\"value\") IN ('string','number') AND\n      \"extracted_values\".\"page\" IS NOT NULL AND \"extracted_values\".\"page\" > 0 AND nullif(trim(\"extracted_values\".\"quote\"),'') IS NOT NULL AND \"extracted_values\".\"gap_reason\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.extraction_attempts": {
+      "name": "extraction_attempts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cycle": {
+          "name": "cycle",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordinal": {
+          "name": "ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'live'"
+        },
+        "lease_expires_at": {
+          "name": "lease_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompt": {
+          "name": "prompt",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "raw_response": {
+          "name": "raw_response",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "extraction_attempts_version_id_fkey": {
+          "name": "extraction_attempts_version_id_fkey",
+          "tableFrom": "extraction_attempts",
+          "tableTo": "document_versions",
+          "columnsFrom": [
+            "version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "extraction_attempts_version_id_cycle_ordinal_key": {
+          "name": "extraction_attempts_version_id_cycle_ordinal_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version_id",
+            "cycle",
+            "ordinal"
+          ]
+        },
+        "extraction_attempts_version_id_id_key": {
+          "name": "extraction_attempts_version_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "extraction_attempts_cycle_check": {
+          "name": "extraction_attempts_cycle_check",
+          "value": "\"extraction_attempts\".\"cycle\" > 0"
+        },
+        "extraction_attempts_ordinal_check": {
+          "name": "extraction_attempts_ordinal_check",
+          "value": "\"extraction_attempts\".\"ordinal\" > 0"
+        },
+        "extraction_attempts_status_check": {
+          "name": "extraction_attempts_status_check",
+          "value": "\"extraction_attempts\".\"status\" IN ('running','succeeded','failed','expired')"
+        },
+        "extraction_attempts_source_check": {
+          "name": "extraction_attempts_source_check",
+          "value": "\"extraction_attempts\".\"source\" IN ('live','recorded')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reviews": {
+      "name": "reviews",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "value_id": {
+          "name": "value_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "corrected_value": {
+          "name": "corrected_value",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_review_id": {
+          "name": "source_review_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "reviews_value_id_fkey": {
+          "name": "reviews_value_id_fkey",
+          "tableFrom": "reviews",
+          "tableTo": "extracted_values",
+          "columnsFrom": [
+            "value_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reviews_source_review_id_fkey": {
+          "name": "reviews_source_review_id_fkey",
+          "tableFrom": "reviews",
+          "tableTo": "reviews",
+          "columnsFrom": [
+            "source_review_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "reviews_value_id_key": {
+          "name": "reviews_value_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "value_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "reviews_action_check": {
+          "name": "reviews_action_check",
+          "value": "\"reviews\".\"action\" IN ('approve','correct','confirm_absence')"
+        },
+        "reviews_check": {
+          "name": "reviews_check",
+          "value": "CASE WHEN \"reviews\".\"action\" = 'correct'\n    THEN \"reviews\".\"corrected_value\" IS NOT NULL AND jsonb_typeof(\"reviews\".\"corrected_value\") IN ('string','number')\n    ELSE \"reviews\".\"corrected_value\" IS NULL END"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {
+    "public.version_review_progress": {
+      "columns": {
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pending": {
+          "name": "pending",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved": {
+          "name": "approved",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "corrected": {
+          "name": "corrected",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "carried_over": {
+          "name": "carried_over",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "definition": "\n  SELECT f.version_id,\n    count(*) FILTER (WHERE r.id IS NULL)::integer AS pending,\n    count(*) FILTER (WHERE r.source_review_id IS NULL AND r.action IN ('approve','confirm_absence'))::integer AS approved,\n    count(*) FILTER (WHERE r.source_review_id IS NULL AND r.action='correct')::integer AS corrected,\n    count(*) FILTER (WHERE r.source_review_id IS NOT NULL)::integer AS carried_over\n  FROM extracted_values f LEFT JOIN reviews r ON r.value_id=f.id\n  GROUP BY f.version_id\n",
+      "name": "version_review_progress",
+      "schema": "public",
+      "isExisting": false,
+      "materialized": false
+    }
+  },
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

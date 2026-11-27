@@ -1,5 +1,6 @@
 import type { FastifyError, FastifyInstance } from 'fastify'
 import { apiErrorBodySchema } from '@lomi/contracts/api-error-body'
+import { sanitizeDatabaseError } from '@lomi/db/errors'
 
 export const errors = { 400: apiErrorBodySchema, 404: apiErrorBodySchema, 500: apiErrorBodySchema }
 
@@ -43,7 +44,7 @@ export function registerErrorHandlers(api: FastifyInstance) {
         requestId,
       })
     }
-    request.log.error({ err: error }, 'Request failed')
+    request.log.error({ err: sanitizeDatabaseError(error) }, 'Request failed')
     return reply.code(500).send({
       code: 'INTERNAL_ERROR',
       message: 'The request could not be completed.',

@@ -1,4 +1,6 @@
-import { pool, transaction } from '@lomi/db/client'
+import { and, desc, eq, sql } from 'drizzle-orm'
+import { db } from '@lomi/db/client'
+import { documents, documentVersions, extractionAttempts, versionReviewProgress } from '@lomi/db/schema'
 import type { DocumentType } from '@lomi/contracts/document-type'
 import type { DocumentDetail } from '@lomi/contracts/document-detail'
 import type { DocumentSummary } from '@lomi/contracts/document-summary'
@@ -12,113 +14,160 @@ function accepted(documentId: string, version: number): UploadAccepted {
 }
 
 export async function createDocument({ type, title, file }: PdfUpload & { type: DocumentType }) {
-  return transaction(async (db) => {
-    const result = await db.query<{ id: string }>(
-      'INSERT INTO documents(type, title) VALUES ($1, $2) RETURNING id',
-      [type, title],
-    )
-    const id = result.rows[0]!.id
-    await db.query('INSERT INTO document_versions(document_id, version_number, pdf) VALUES ($1,1,$2)', [
-      id,
-      file,
-    ])
-    return accepted(id, 1)
+  return db.transaction(async (tx) => {
+    const [document] = await tx.insert(documents).values({ type, title }).returning({ id: documents.id })
+    await tx.insert(documentVersions).values({ documentId: document.id, versionNumber: 1, pdf: file })
+    return accepted(document.id, 1)
   })
 }
 
 export async function appendVersion(id: string, file: Buffer) {
-  return transaction(async (db) => {
-    const doc = await db.query('SELECT id FROM documents WHERE id=$1 FOR UPDATE', [id])
-    if (!doc.rowCount) notFound('Document')
-    const result = await db.query<{ version_number: number }>(
-      `
-      INSERT INTO document_versions(document_id,version_number,pdf)
-      SELECT $1, COALESCE(max(version_number),0)+1, $2 FROM document_versions WHERE document_id=$1
-      RETURNING version_number`,
-      [id, file],
-    )
-    return accepted(id, result.rows[0]!.version_number)
+  return db.transaction(async (tx) => {
+    const [document] = await tx
+      .select({ id: documents.id })
+      .from(documents)
+      .where(eq(documents.id, id))
+      .for('update')
+    if (!document) return notFound('Document')
+    const [version] = await tx
+      .insert(documentVersions)
+      .values({
+        documentId: id,
+        pdf: file,
+        versionNumber: sql`(select coalesce(max(${documentVersions.versionNumber}), 0) + 1
+        from ${documentVersions} where ${documentVersions.documentId} = ${id})`,
+      })
+      .returning({ number: documentVersions.versionNumber })
+    return accepted(id, version.number)
   })
 }
 
 export async function retryVersion(id: string, version: number) {
-  return transaction(async (db) => {
-    const found = await db.query<{ id: string; status: string }>(
-      'SELECT id,status FROM document_versions WHERE document_id=$1 AND version_number=$2 FOR UPDATE',
-      [id, version],
-    )
-    const row = found.rows[0]
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: documentVersions.id, status: documentVersions.status })
+      .from(documentVersions)
+      .where(and(eq(documentVersions.documentId, id), eq(documentVersions.versionNumber, version)))
+      .for('update')
     if (!row) return notFound('Version')
     if (row.status !== 'failed')
       throw new ApiError(409, 'VERSION_NOT_FAILED', 'Only a failed version can be retried.')
-    await db.query(
-      `UPDATE document_versions SET status='queued', cycle=cycle+1, attempts_used=0,
-       current_attempt_id=NULL, error_code=NULL, error_message=NULL, next_attempt_at=now() WHERE id=$1`,
-      [row.id],
-    )
+    await tx
+      .update(documentVersions)
+      .set({
+        status: 'queued',
+        cycle: sql`${documentVersions.cycle} + 1`,
+        attemptsUsed: 0,
+        currentAttemptId: null,
+        errorCode: null,
+        errorMessage: null,
+        nextAttemptAt: sql`now()`,
+      })
+      .where(eq(documentVersions.id, row.id))
     return accepted(id, version)
   })
 }
 
-const summaryQuery = `
-  SELECT d.id, d.title, d.type, v.version_number AS version, v.status, a.source AS "extractionSource",
-    jsonb_build_object('pending',coalesce(p.pending,0),'approved',coalesce(p.approved,0),
-      'corrected',coalesce(p.corrected,0),'carriedOver',coalesce(p.carried_over,0)) AS progress
-  FROM documents d
-  JOIN LATERAL (SELECT * FROM document_versions WHERE document_id=d.id ORDER BY version_number DESC LIMIT 1) v ON true
-  LEFT JOIN extraction_attempts a ON a.id=v.current_attempt_id
-  LEFT JOIN version_review_progress p ON p.version_id=v.id`
+function documentSummaries() {
+  const latest = db
+    .select({
+      id: documentVersions.id,
+      version: documentVersions.versionNumber,
+      status: documentVersions.status,
+      currentAttemptId: documentVersions.currentAttemptId,
+    })
+    .from(documentVersions)
+    .where(eq(documentVersions.documentId, documents.id))
+    .orderBy(desc(documentVersions.versionNumber))
+    .limit(1)
+    .as('latest')
+  return db
+    .select({
+      id: documents.id,
+      title: documents.title,
+      type: documents.type,
+      version: latest.version,
+      status: latest.status,
+      extractionSource: extractionAttempts.source,
+      progress: {
+        pending: sql<number>`coalesce(${versionReviewProgress.pending}, 0)`,
+        approved: sql<number>`coalesce(${versionReviewProgress.approved}, 0)`,
+        corrected: sql<number>`coalesce(${versionReviewProgress.corrected}, 0)`,
+        carriedOver: sql<number>`coalesce(${versionReviewProgress.carriedOver}, 0)`,
+      },
+    })
+    .from(documents)
+    .innerJoinLateral(latest, sql`true`)
+    .leftJoin(extractionAttempts, eq(extractionAttempts.id, latest.currentAttemptId))
+    .leftJoin(versionReviewProgress, eq(versionReviewProgress.versionId, latest.id))
+}
 
-export async function listDocuments() {
-  const result = await pool.query<DocumentSummary>(summaryQuery + ' ORDER BY d.created_at DESC, d.id')
-  return result.rows
+export async function listDocuments(): Promise<DocumentSummary[]> {
+  return documentSummaries().orderBy(desc(documents.createdAt), documents.id)
 }
 
 export async function readProgress(id: string) {
-  const result = await pool.query<DocumentSummary>(summaryQuery + ' WHERE d.id=$1', [id])
-  const row = result.rows[0]
+  const [row] = await documentSummaries().where(eq(documents.id, id))
   if (!row) return notFound('Document')
   return { version: row.version, status: row.status, ...row.progress }
 }
 
-const fieldsQuery = `
-  SELECT f.id,f.field_key AS "fieldKey",f.value,coalesce(r.corrected_value,f.value) AS "effectiveValue",
-    f.page,f.quote,f.gap_reason AS "gapReason",
-    CASE WHEN r.id IS NOT NULL THEN jsonb_build_object('valueId',f.id,'action',r.action,
-      'effectiveValue',coalesce(r.corrected_value,f.value),'note',r.note,'sourceReviewId',r.source_review_id) END AS review,
-    CASE WHEN pf.id IS NOT NULL THEN jsonb_build_object('value',pf.value,'review',
-      CASE WHEN pr.id IS NOT NULL THEN jsonb_build_object('valueId',pf.id,'action',pr.action,
-        'effectiveValue',coalesce(pr.corrected_value,pf.value),'note',pr.note,'sourceReviewId',pr.source_review_id) END)
-    END AS previous
-  FROM extracted_values f
-  LEFT JOIN reviews r ON r.value_id=f.id
-  LEFT JOIN document_versions pv ON pv.document_id=$2 AND pv.version_number=$3::integer-1
-  LEFT JOIN extracted_values pf ON pf.version_id=pv.id AND pf.field_key=f.field_key
-  LEFT JOIN reviews pr ON pr.value_id=pf.id
-  WHERE f.version_id=$1 ORDER BY f.field_key`
+// Compare a field with the same key on the previous version, including either review's correction.
+function reviewFields(versionId: string, documentId: string, version: number) {
+  return sql`
+    SELECT f.id,f.field_key AS "fieldKey",f.value,coalesce(r.corrected_value,f.value) AS "effectiveValue",
+      f.page,f.quote,f.gap_reason AS "gapReason",
+      CASE WHEN r.id IS NOT NULL THEN jsonb_build_object('valueId',f.id,'action',r.action,
+        'effectiveValue',coalesce(r.corrected_value,f.value),'note',r.note,'sourceReviewId',r.source_review_id) END AS review,
+      CASE WHEN pf.id IS NOT NULL THEN jsonb_build_object('value',pf.value,'review',
+        CASE WHEN pr.id IS NOT NULL THEN jsonb_build_object('valueId',pf.id,'action',pr.action,
+          'effectiveValue',coalesce(pr.corrected_value,pf.value),'note',pr.note,'sourceReviewId',pr.source_review_id) END)
+      END AS previous
+    FROM extracted_values f
+    LEFT JOIN reviews r ON r.value_id=f.id
+    LEFT JOIN document_versions pv ON pv.document_id=${documentId} AND pv.version_number=${version - 1}
+    LEFT JOIN extracted_values pf ON pf.version_id=pv.id AND pf.field_key=f.field_key
+    LEFT JOIN reviews pr ON pr.value_id=pf.id
+    WHERE f.version_id=${versionId} ORDER BY f.field_key`
+}
 
 export async function readDetail(id: string, version?: number): Promise<DocumentDetail> {
-  return transaction(async (db) => {
-    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
-    const result = await db.query<Omit<DocumentDetail, 'fields'> & { versionId: string }>(
-      `
-      SELECT d.id,d.type,d.title,v.version_number AS version,v.id AS "versionId",v.status,
-        v.pages,a.source AS "extractionSource",v.status='failed' AS retryable,
-        CASE WHEN v.error_code IS NOT NULL THEN jsonb_build_object('code',v.error_code,'message',v.error_message) END AS error,
-        ARRAY(SELECT version_number FROM document_versions WHERE document_id=d.id ORDER BY version_number DESC) AS versions
-      FROM documents d JOIN document_versions v ON v.document_id=d.id
-      LEFT JOIN extraction_attempts a ON a.id=v.current_attempt_id
-      WHERE d.id=$1 AND ($2::integer IS NULL OR v.version_number=$2)
-      ORDER BY v.version_number DESC LIMIT 1`,
-      [id, version ?? null],
-    )
-    const row = result.rows[0]
-    if (!row) return notFound(version === undefined ? 'Document' : 'Version')
-    const { versionId, ...detail } = row
-    const fields =
-      row.status === 'extracted'
-        ? (await db.query<ReviewField>(fieldsQuery, [versionId, id, row.version])).rows
-        : []
-    return { ...detail, fields }
-  })
+  return db.transaction(
+    async (tx) => {
+      const [row] = await tx
+        .select({
+          id: documents.id,
+          type: documents.type,
+          title: documents.title,
+          version: documentVersions.versionNumber,
+          versionId: documentVersions.id,
+          status: documentVersions.status,
+          pages: documentVersions.pages,
+          extractionSource: extractionAttempts.source,
+          error: sql<DocumentDetail['error']>`case when ${documentVersions.errorCode} is not null then
+        jsonb_build_object('code', ${documentVersions.errorCode}, 'message', ${documentVersions.errorMessage}) end`,
+          versions: sql<number[]>`array(select version_number from document_versions
+        where document_id=${documents.id} order by version_number desc)`,
+        })
+        .from(documents)
+        .innerJoin(documentVersions, eq(documentVersions.documentId, documents.id))
+        .leftJoin(extractionAttempts, eq(extractionAttempts.id, documentVersions.currentAttemptId))
+        .where(
+          and(
+            eq(documents.id, id),
+            version === undefined ? undefined : eq(documentVersions.versionNumber, version),
+          ),
+        )
+        .orderBy(desc(documentVersions.versionNumber))
+        .limit(1)
+      if (!row) return notFound(version === undefined ? 'Document' : 'Version')
+      const { versionId, ...detail } = row
+      const fields =
+        row.status === 'extracted'
+          ? (await tx.execute<ReviewField>(reviewFields(versionId, id, row.version))).rows
+          : []
+      return { ...detail, fields, retryable: detail.status === 'failed' }
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  )
 }

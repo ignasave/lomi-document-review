@@ -1,0 +1,2 @@
+-- Drizzle Kit baseline for the schema installed by migrations 001 through 003.
+-- Future generated migrations start from the accompanying snapshot.

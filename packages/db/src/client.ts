@@ -1,22 +1,13 @@
-import pg, { type PoolClient, type Pool } from 'pg'
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
+import pg, { type Pool } from 'pg'
+import * as schema from './schema.js'
 
 export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL })
 pool.on('error', (error) => console.error('Postgres idle connection:', error.message))
 
-export async function transaction<T>(
-  work: (client: PoolClient) => Promise<T>,
-  database: Pool = pool,
-): Promise<T> {
-  const client = await database.connect()
-  try {
-    await client.query('BEGIN')
-    const result = await work(client)
-    await client.query('COMMIT')
-    return result
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
-  }
+export function createDatabase(database: Pool): NodePgDatabase<typeof schema> {
+  return drizzle(database, { schema })
 }
+
+export const db = createDatabase(pool)
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]

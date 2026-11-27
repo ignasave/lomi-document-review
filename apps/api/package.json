@@ -15,6 +15,7 @@
     "@fastify/swagger-ui": "^5",
     "@lomi/contracts": "workspace:*",
     "@lomi/db": "workspace:*",
+    "drizzle-orm": "0.45.4",
     "fastify": "^5.5",
     "fastify-type-provider-zod": "^7",
     "pg": "^8",

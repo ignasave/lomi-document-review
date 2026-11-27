@@ -41,13 +41,23 @@ The three initial documents use recorded responses from OpenAI’s `gpt-5.4-mini
 | `apps/web` | React, Vite and TanStack Query. Poll while documents are processing and refresh the affected views after a write. |
 | `apps/api` | Fastify, multipart upload validation, Zod response contracts, review writes and Swagger UI. |
 | `apps/worker` | BullMQ, PDF parsing with unpdf, structured extraction through OpenAI, citation validation and review inheritance. |
-| `packages/db`, `packages/contracts` | SQL migrations, connection handling and shared Zod schemas. |
+| `packages/db`, `packages/contracts` | Drizzle's PostgreSQL schema and connection pool, SQL migrations, and shared Zod schemas. |
 
 A document groups immutable PDF versions. A version owns its pages, extraction attempts and one value per expected field. A review stores the human decision separately from the original extraction and links to its source when inherited. Progress counts each field once. The UI polls while extraction is active because the result arrives asynchronously. Submitting a review from an older tab returns a conflict so a correction cannot land on the wrong version.
 
 The upload commits the file and queued version together in Postgres, then returns HTTP 202. Redis coordinates jobs. At startup and every five seconds the worker reconciles outstanding work against Postgres. A renewable lease and conditional transaction protect publication from stale workers. Versions of a document are processed in order. Transient failures get a bounded retry budget, and a failed version can be retried from the UI. Model requests and responses are recorded on the extraction attempt.
 
 The worker verifies quotes against the exact text of the cited page before storing a field. For comparable field types it also checks that the quoted passage supports the proposed value. Missing or invalid evidence produces a gap with a reason. To inherit a review, it compares verified quotes for the same field across consecutive versions, trimming and collapsing whitespace. Moving a passage does not invalidate the review. A changed passage or an unconfirmed field needs human attention.
+
+## Working with the database
+
+The API and worker use Drizzle ORM with the `pg` driver. To change the database, edit the [typed schema](packages/db/src/schema.ts) and generate a named migration, for example `pnpm --filter @lomi/db db:generate --name=add_document_reference`. Review the generated SQL and commit it with its metadata. The Compose migration service applies pending files under a PostgreSQL advisory lock and verifies the checksums of previously applied files. The Drizzle baseline records the schema installed by the first three migrations.
+
+To inspect a running local stack with Drizzle Studio, run the following command and open [Drizzle Studio](https://local.drizzle.studio). The published port is bound to localhost.
+
+```sh
+docker compose run --rm --no-deps -p 127.0.0.1:4983:4983 api pnpm --filter @lomi/db exec drizzle-kit studio --host 0.0.0.0
+```
 
 ## Development and verification
 

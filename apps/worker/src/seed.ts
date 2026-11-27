@@ -1,7 +1,10 @@
 import { join, resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
-import { pool, transaction } from '@lomi/db/client'
+import { eq, sql } from 'drizzle-orm'
+import { createDatabase, pool } from '@lomi/db/client'
+import { sanitizeDatabaseError } from '@lomi/db/errors'
+import { documents as documentTable, documentVersions, extractionAttempts } from '@lomi/db/schema'
 import { documents, fixtureRoot, indexOrAbsent, readRecording } from './recording.js'
 import { readPdfPages } from './read-pdf-pages.js'
 import { validateEvidence } from './validate-evidence.js'
@@ -28,41 +31,53 @@ export async function seedDocuments(root = fixtureRoot, database = pool) {
       return { doc, pdf, capture, pages, fields }
     }),
   )
-  await transaction(async (client) => {
+  await createDatabase(database).transaction(async (tx) => {
     for (const { doc, pdf, capture, pages, fields } of inputs) {
-      await client.query(
-        'INSERT INTO documents (id,title,type) VALUES ($1,$2,$3) ON CONFLICT (id) DO NOTHING',
-        [doc.id, doc.title, doc.type],
-      )
-      await client.query('SELECT id FROM documents WHERE id=$1 FOR UPDATE', [doc.id])
-      const created = await client.query<{ id: string }>(
-        'INSERT INTO document_versions(document_id,version_number,pdf) VALUES ($1,1,$2) ON CONFLICT (document_id,version_number) DO NOTHING RETURNING id',
-        [doc.id, pdf],
-      )
-      if (!created.rowCount || !capture) continue
-      const versionId = created.rows[0].id
+      await tx
+        .insert(documentTable)
+        .values({ id: doc.id, title: doc.title, type: doc.type })
+        .onConflictDoNothing({ target: documentTable.id })
+      await tx
+        .select({ id: documentTable.id })
+        .from(documentTable)
+        .where(eq(documentTable.id, doc.id))
+        .for('update')
+      const [version] = await tx
+        .insert(documentVersions)
+        .values({ documentId: doc.id, versionNumber: 1, pdf })
+        .onConflictDoNothing({ target: [documentVersions.documentId, documentVersions.versionNumber] })
+        .returning({ id: documentVersions.id })
+      if (!version || !capture) continue
       const usage = capture.response.usage as { input_tokens?: number; output_tokens?: number } | null
-      const attempt = await client.query<{ id: string }>(
-        `INSERT INTO extraction_attempts
-        (version_id,cycle,ordinal,status,source,model,prompt,raw_response,duration_ms,input_tokens,output_tokens,finished_at)
-        VALUES($1,1,1,'succeeded','recorded',$2,$3,$4,$5,$6,$7,now()) RETURNING id`,
-        [
-          versionId,
-          capture.model,
-          capture.request,
-          capture.response,
-          capture.durationMs,
-          usage?.input_tokens,
-          usage?.output_tokens,
-        ],
-      )
-      await insertFields(client, versionId, doc.type, fields)
-      await client.query(
-        "UPDATE document_versions SET status='extracted',pages=$1,current_attempt_id=$2,attempts_used=1 WHERE id=$3",
-        [pages, attempt.rows[0].id, versionId],
-      )
+      const [attempt] = await tx
+        .insert(extractionAttempts)
+        .values({
+          versionId: version.id,
+          cycle: 1,
+          ordinal: 1,
+          status: 'succeeded',
+          source: 'recorded',
+          model: capture.model,
+          prompt: capture.request,
+          rawResponse: capture.response,
+          durationMs: capture.durationMs,
+          inputTokens: usage?.input_tokens,
+          outputTokens: usage?.output_tokens,
+          finishedAt: sql`now()`,
+        })
+        .returning({ id: extractionAttempts.id })
+      await insertFields(tx, version.id, doc.type, fields)
+      await tx
+        .update(documentVersions)
+        .set({
+          status: 'extracted',
+          pages,
+          currentAttemptId: attempt.id,
+          attemptsUsed: 1,
+        })
+        .where(eq(documentVersions.id, version.id))
     }
-  }, database)
+  })
   return index ? 'recorded' : 'live'
 }
 
@@ -74,6 +89,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         ? 'Initialized v1 documents from verified recordings.'
         : 'Initialized v1 documents for live extraction.',
     )
+  } catch (error) {
+    throw sanitizeDatabaseError(error)
   } finally {
     await pool.end()
   }

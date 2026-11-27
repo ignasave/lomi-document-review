@@ -1,5 +1,10 @@
-import { describe, expect, it, beforeAll, afterAll } from 'vitest'
+import Fastify from 'fastify'
+import pg from 'pg'
+import { sql } from 'drizzle-orm'
+import { createDatabase } from '@lomi/db/client'
+import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest'
 import { buildApp } from '../src/app.js'
+import { registerErrorHandlers } from '../src/errors.js'
 
 describe('published API contract', () => {
   let app: Awaited<ReturnType<typeof buildApp>>
@@ -47,6 +52,28 @@ describe('published API contract', () => {
         message: expect.any(String),
         requestId: expect.any(String),
       })
+    }
+  })
+
+  it('keeps failed SQL and bound document data out of HTTP error logs', async () => {
+    const logs: string[] = []
+    const api = Fastify({ logger: { stream: { write: (line) => logs.push(line) } } })
+    const pool = new pg.Pool()
+    const db = createDatabase(pool)
+    const diagnostic = Object.assign(new Error('private driver detail'), { code: '22P02' })
+    vi.spyOn(pool, 'query').mockRejectedValue(diagnostic)
+    registerErrorHandlers(api)
+    api.get('/test-failure', () => db.execute(sql`select ${'private document value'}::integer`))
+    try {
+      const reply = await api.inject('/test-failure')
+      expect(reply.statusCode).toBe(500)
+      const log = logs.join('')
+      expect(log).toContain('SQLSTATE 22P02')
+      expect(log).not.toMatch(/private driver detail|private document value|select \$1::integer/)
+      expect(reply.json()).toMatchObject({ code: 'INTERNAL_ERROR' })
+    } finally {
+      await api.close()
+      await pool.end()
     }
   })
 })
