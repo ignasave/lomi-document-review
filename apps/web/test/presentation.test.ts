@@ -12,6 +12,8 @@ describe('invoice and report field presentation', () => {
   })
   it('keeps percentage points unchanged and recognizes invalid dates', () => {
     expect(formatValue('vacancy_rate', 4.2)).toBe('4.2%')
+    expect(formatValue('vacancy_rate', 4.123456789)).toBe('4.123456789%')
+    expect(formatValue('due_date', '2024-02-29')).toBe('Feb 29, 2024')
     expect(parseCorrection('vacancy_rate', '4.2')).toBe(4.2)
     expect(() => parseCorrection('due_date', '2025-02-30')).toThrow()
   })

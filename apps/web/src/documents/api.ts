@@ -6,6 +6,7 @@ import type { ReviewInput } from '@lomi/contracts/review-input'
 import { reviewResultSchema } from '@lomi/contracts/review-result'
 import { uploadAcceptedSchema } from '@lomi/contracts/upload-accepted'
 import { z } from 'zod'
+import { defaultLocale, i18n } from '../i18n'
 
 export class RequestError extends Error {
   constructor(
@@ -20,16 +21,27 @@ export class RequestError extends Error {
 }
 
 async function request<T>(path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
-  const res = await fetch('/api' + path, init)
+  const headers = new Headers(init.headers)
+  headers.set('Accept-Language', i18n.resolvedLanguage ?? defaultLocale)
+  const res = await fetch('/api' + path, { ...init, headers }).catch((error: unknown) => {
+    if (init.signal?.aborted) throw error
+    throw new Error(i18n.t('errors.network'), { cause: error })
+  })
+  const body: unknown = await res.json().catch(() => {
+    init.signal?.throwIfAborted()
+    return undefined
+  })
   if (!res.ok) {
-    const parsed = apiErrorBodySchema.safeParse(await res.json().catch(() => null))
+    const parsed = apiErrorBodySchema.safeParse(body)
     if (parsed.success) {
       const { message, code, requestId, currentVersion } = parsed.data
       throw new RequestError(message, res.status, code, requestId, currentVersion)
     }
-    throw new RequestError(`The server returned HTTP ${res.status}.`, res.status)
+    throw new RequestError(i18n.t('errors.http', { status: res.status }), res.status)
   }
-  return schema.parse(await res.json())
+  const parsed = schema.safeParse(body)
+  if (!parsed.success) throw new Error(i18n.t('errors.response'), { cause: parsed.error })
+  return parsed.data
 }
 
 export function documentPath(id: string) {

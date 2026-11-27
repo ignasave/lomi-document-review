@@ -65,6 +65,7 @@ describe('review workspace', () => {
     vi.stubGlobal('fetch', fetch)
     app('/')
     const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Could not reach the server.')
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
     const empty = await screen.findByRole('heading', { name: 'No documents yet' })
     expect(within(empty.parentElement!).getByRole('button', { name: 'Upload document' })).toBeTruthy()
@@ -78,17 +79,29 @@ describe('review workspace', () => {
     )
     app('/')
     await screen.findByRole('link', { name: summary.title })
+    expect(screen.getByText('1 document')).toBeTruthy()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'other client' } })
     expect(screen.getByText('No matching documents')).toBeTruthy()
+    expect(screen.getByText('0 documents')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(screen.getByRole('link', { name: summary.title })).toBeTruthy()
+  })
+
+  it('shows an English message when the server returns an unreadable response', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Unavailable</html>')))
+    app('/')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('The server returned an unexpected response.')
   })
 
   it('retains a correction draft when a newer version wins the race', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_input: string, init?: RequestInit) => {
-        if (init?.method === 'POST')
+        if (init?.method === 'POST') {
+          const headers = new Headers(init.headers)
+          expect(headers.get('Accept-Language')).toBe('en')
+          expect(headers.get('Content-Type')).toBe('application/json')
           return Response.json(
             {
               code: 'VERSION_NOT_CURRENT',
@@ -98,6 +111,7 @@ describe('review workspace', () => {
             },
             { status: 409 },
           )
+        }
         return Response.json(detail)
       }),
     )
@@ -227,7 +241,7 @@ describe('review workspace', () => {
     await waitFor(() => {
       expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/documents/doc-1'])
       expect(screen.getByRole('region', { name: 'Review progress' }).textContent).toContain(
-        '0 of 1 fields reviewed',
+        '0 of 1 field reviewed',
       )
     })
   })

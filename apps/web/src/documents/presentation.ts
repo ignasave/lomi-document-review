@@ -1,13 +1,9 @@
-import type { DocumentType } from '@lomi/contracts/document-type'
 import type { ReviewField } from '@lomi/contracts/review-field'
 import type { ReviewProgress } from '@lomi/contracts/review-progress'
+import { i18n } from '../i18n'
+import { en } from '../locales/en'
 import expected from '../../../../fixtures/expected-fields.json'
 
-export const typeLabels: Record<DocumentType, string> = {
-  invoice: 'Invoice',
-  lease: 'Lease',
-  market_report: 'Market report',
-}
 const fieldTypes = new Map(
   Object.values(expected)
     .flat()
@@ -15,39 +11,49 @@ const fieldTypes = new Map(
 )
 export const kindOf = (fieldKey: string) => fieldTypes.get(fieldKey) ?? 'string'
 export function fieldLabel(key: string) {
-  if (key === 'average_rent_1br') return 'Average rent · 1 bedroom'
-  return key[0].toUpperCase() + key.slice(1).replaceAll('_', ' ')
+  if (Object.hasOwn(en.fields, key)) return i18n.t(`fields.${key as keyof typeof en.fields}`)
+  return key.charAt(0).toUpperCase() + key.slice(1).replaceAll('_', ' ')
 }
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-})
 
 export function formatValue(key: string, value: string | number | null) {
-  if (value === null) return 'No value found'
+  if (value === null) return i18n.t('value.absent')
   const kind = kindOf(key)
-  if (kind === 'money' && typeof value === 'number') return currency.format(value / 100)
-  if (kind === 'percent' && typeof value === 'number') return `${value}%`
-  if (kind === 'date' && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const d = new Date(value + 'T00:00:00Z')
-    if (!Number.isNaN(d.getTime())) return dateFormat.format(d)
+  if (typeof value === 'number') {
+    if (kind === 'money') {
+      return i18n.t('value.money', { amount: value / 100, formatParams: { amount: { currency: 'USD' } } })
+    }
+    return i18n.t('value.number', {
+      amount: value,
+      formatParams: {
+        amount: {
+          ...(kind === 'percent' && { style: 'unit', unit: 'percent' }),
+          maximumSignificantDigits: 21,
+        },
+      },
+    })
   }
-  return String(value)
+  if (kind === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(value + 'T00:00:00Z')
+    if (!Number.isNaN(date.getTime())) {
+      return i18n.t('value.date', {
+        date,
+        formatParams: { date: { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' } },
+      })
+    }
+  }
+  return value
 }
 export function parseCorrection(key: string, text: string): string | number {
   const value = text.trim(),
     kind = kindOf(key)
-  if (!value) throw new Error('Enter a corrected value.')
+  if (!value) throw new Error(i18n.t('errors.required'))
   if (kind === 'money') {
     if (!/^-?\d+(?:\.\d{1,2})?$/.test(value))
-      throw new Error('Enter an amount in dollars with up to two decimal places.')
+      throw new Error(i18n.t('errors.money'))
     const [whole, fraction = ''] = value.replace(/^-/, '').split('.')
     const cents =
       (Number(whole) * 100 + Number(fraction.padEnd(2, '0'))) * (value.startsWith('-') ? -1 : 1)
-    if (!Number.isSafeInteger(cents)) throw new Error('Enter a smaller amount.')
+    if (!Number.isSafeInteger(cents)) throw new Error(i18n.t('errors.overflow'))
     return cents
   }
   if (kind === 'date') {
@@ -57,20 +63,20 @@ export function parseCorrection(key: string, text: string): string | number {
       !Number.isFinite(date.getTime()) ||
       date.toISOString().slice(0, 10) !== value
     )
-      throw new Error('Enter a valid date.')
+      throw new Error(i18n.t('errors.date'))
   }
   if (kind === 'number' || kind === 'percent') {
-    if (!Number.isFinite(Number(value))) throw new Error('Enter a number.')
+    if (!Number.isFinite(Number(value))) throw new Error(i18n.t('errors.number'))
     return Number(value)
   }
   return value
 }
 
 export function reviewLabel(review: ReviewField['review']) {
-  if (!review) return 'Pending'
-  if (review.sourceReviewId) return 'Carried over'
-  return { approve: 'Approved', correct: 'Corrected', confirm_absence: 'Absence confirmed' }[
-    review.action
-  ]
+  if (!review) return i18n.t('decisions.pending')
+  if (review.sourceReviewId) {
+    return i18n.t(review.action === 'correct' ? 'decisions.carriedCorrection' : 'decisions.carried')
+  }
+  return i18n.t(`decisions.${review.action}`)
 }
 export const reviewedCount = (p: ReviewProgress) => p.approved + p.corrected + p.carriedOver

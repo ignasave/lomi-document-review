@@ -51,9 +51,9 @@ The worker verifies quotes against the exact text of the cited page before stori
 
 ## Language support
 
-English is the only API locale. The API uses `i18next` to select messages per request from the `Accept-Language` header. A missing or unsupported language falls back to English. The response identifies the selected locale with `Content-Language: en`.
+English is the only UI and API locale. The frontend uses `react-i18next` and requests English even when the browser prefers another language. The API uses `i18next` to select messages per request from the `Accept-Language` header. A missing or unsupported language falls back to English. The response identifies the selected locale with `Content-Language: en`.
 
-API clients can use the stable error `code` for control flow and display the localized `message` to the reviewer. Source passages, document values, and reviewer notes retain their original text. [API English messages](apps/api/src/locales/en.ts)
+API clients can use the stable error `code` for control flow and display the localized `message` to the reviewer. Source passages, document values, and reviewer notes retain their original text. [API English messages](apps/api/src/locales/en.ts) · [Frontend English messages](apps/web/src/locales/en.ts)
 
 ## Working with the database
 

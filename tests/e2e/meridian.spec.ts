@@ -1,7 +1,14 @@
 import { expect, test } from '@playwright/test'
 
+test.use({ locale: 'es-AR' })
+
 test('only changed invoice evidence needs a new decision', async ({ page }) => {
+  const libraryRequest = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/documents')
   await page.goto('/')
+  const documents = await libraryRequest
+  expect(await documents.request().headerValue('accept-language')).toBe('en')
+  expect(await documents.headerValue('content-language')).toBe('en')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page.locator('tbody tr')).toHaveCount(3)
   await expect(
     page.getByRole('link', { name: 'Lease excerpt — 1200 Harbor Street, Unit 4B', exact: true }),

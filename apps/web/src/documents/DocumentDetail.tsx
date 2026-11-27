@@ -1,27 +1,29 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, CheckCheck, CircleDot, Clock3, FileSearch, FileText, History } from 'lucide-react'
+import { Trans, useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { documentPath } from './api'
 import { documentQueries, isActive } from './queries'
-import { typeLabels } from './presentation'
 import { DocumentIcon } from './DocumentList'
 import { ReviewField } from './ReviewField'
 import { Dialog, ErrorNotice, RetryExtraction, Status, UploadButton } from './shared'
 
 export function DetailRoute() {
+  const { t } = useTranslation()
   const { id, version } = useParams(),
     n = Number(version)
   if (!id || (version !== undefined && (!Number.isSafeInteger(n) || n < 1)))
     return (
       <div className="empty">
-        <h1>Version not found</h1>
-        <Link to="/">Back to documents</Link>
+        <h1>{t('detail.missing')}</h1>
+        <Link to="/">{t('app.back')}</Link>
       </div>
     )
   return <DocumentDetail id={id} selected={version === undefined ? undefined : n} />
 }
 function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [showSource, setShowSource] = useState(false)
   const docQuery = useQuery(documentQueries.detail(id, selected))
@@ -29,17 +31,17 @@ function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
   if (docQuery.isLoading)
     return (
       <div role="status" className="loading">
-        Loading document…
+        {t('detail.loading')}
       </div>
     )
   if (docQuery.error || !data)
     return (
       <>
         <Link className="back" to="/">
-          <ArrowLeft size={15} /> All documents
+          <ArrowLeft size={15} /> {t('common.allDocuments')}
         </Link>
         <ErrorNotice
-          error={docQuery.error ?? new Error('Document unavailable.')}
+          error={docQuery.error ?? new Error(t('detail.unavailable'))}
           retry={() => void docQuery.refetch()}
         />
       </>
@@ -53,17 +55,17 @@ function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
   return (
     <>
       <Link className="back" to="/">
-        <ArrowLeft size={14} /> All documents
+        <ArrowLeft size={14} /> {t('common.allDocuments')}
       </Link>
       <div className="detail-head">
         <DocumentIcon type={data.type} />
         <div>
           <div className="type-sub">
-            {typeLabels[data.type]} <i>·</i> Version {data.version}
+            {t(`types.${data.type}`)} <i>·</i> {t('common.version', { version: data.version })}
             {data.extractionSource === 'recorded' && (
               <>
                 {' '}
-                <i>·</i> Recorded sample
+                <i>·</i> {t('common.recorded')}
               </>
             )}
           </div>
@@ -76,7 +78,7 @@ function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
           <label className="version-select">
             <History size={15} />
             <select
-              aria-label="Document version"
+              aria-label={t('detail.versionSelect')}
               value={data.version}
               onChange={(e) => {
                 const v = Number(e.target.value)
@@ -87,8 +89,7 @@ function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
                 .sort((a, b) => b - a)
                 .map((v) => (
                   <option value={v} key={v}>
-                    Version {v}
-                    {v === current ? ' (current)' : ''}
+                    {t(v === current ? 'detail.currentVersion' : 'common.version', { version: v })}
                   </option>
                 ))}
             </select>
@@ -97,7 +98,7 @@ function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
         <div className="control-end">
           {!!data.pages.length && (
             <button className="button secondary" onClick={() => setShowSource(true)}>
-              <FileText size={15} /> Source text
+              <FileText size={15} /> {t('detail.source')}
             </button>
           )}
           <UploadButton id={id} />
@@ -105,32 +106,37 @@ function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
       </div>
       {historical && (
         <p className="historic-notice">
-          <History size={15} /> Viewing a previous version.{' '}
-          <Link to={documentPath(id)}>Open current version</Link>
+          <History size={15} /> {t('detail.historical')}{' '}
+          <Link to={documentPath(id)}>{t('common.currentLink')}</Link>
         </p>
       )}
       {isActive(data.status) && (
         <div className="empty processing" role="status">
           <Clock3 size={28} />
-          <h2>{data.status === 'queued' ? 'Queued for extraction' : 'Extracting fields'}</h2>
-          <p>You can close this page. The document will be ready for review when extraction finishes.</p>
+          <h2>{t(data.status === 'queued' ? 'detail.queued' : 'detail.extracting')}</h2>
+          <p>{t('detail.processing')}</p>
         </div>
       )}
       {data.status === 'failed' && (
         <div className="empty failed">
           <FileSearch size={28} />
-          <h2>Extraction failed</h2>
-          <p>{data.error?.message ?? 'The PDF could not be processed.'}</p>
+          <h2>{t('detail.failed')}</h2>
+          <p>{data.error?.message ?? t('detail.unreadable')}</p>
           {data.retryable && <RetryExtraction id={id} version={data.version} />}
         </div>
       )}
       {data.status === 'extracted' && (
         <>
-          <section className="review-overview" aria-label="Review progress">
+          <section className="review-overview" aria-label={t('common.progress')}>
             <div className="review-count">
-              <span>Review progress</span>
+              <span>{t('common.progress')}</span>
               <strong>
-                {count} <span>of {total} fields reviewed</span>
+                <Trans
+                  i18nKey="detail.reviewedCount"
+                  count={total}
+                  values={{ reviewed: count }}
+                  components={{ secondary: <span /> }}
+                />
               </strong>
             </div>
             <span className="progress-track">
@@ -139,7 +145,8 @@ function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
           </section>
           <section aria-labelledby="pending-heading" className="review-group">
             <h2 id="pending-heading">
-              <CircleDot size={18} /> Needs review <span>{pending.length}</span>
+              <CircleDot size={18} /> {t('common.needsReview')}{' '}
+              <span>{t('value.number', { amount: pending.length })}</span>
             </h2>
             {pending.length ? (
               pending.map((f) => (
@@ -154,13 +161,14 @@ function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
             ) : (
               <div className="all-reviewed">
                 <CheckCheck size={17} />
-                All fields in this version have been reviewed.
+                {t('detail.allReviewed')}
               </div>
             )}
           </section>
           <section aria-labelledby="reviewed-heading" className="review-group">
             <h2 id="reviewed-heading">
-              <CheckCheck size={18} /> Reviewed <span>{reviewed.length}</span>
+              <CheckCheck size={18} /> {t('common.reviewed')}{' '}
+              <span>{t('value.number', { amount: reviewed.length })}</span>
             </h2>
             {reviewed.length ? (
               reviewed.map((f) => (
@@ -173,17 +181,17 @@ function DocumentDetail({ id, selected }: { id: string; selected?: number }) {
                 />
               ))
             ) : (
-              <p className="group-empty">Approved and corrected fields appear here.</p>
+              <p className="group-empty">{t('detail.noReviews')}</p>
             )}
           </section>
         </>
       )}
       {showSource && (
-        <Dialog title={'Source text · Version ' + data.version} close={() => setShowSource(false)}>
+        <Dialog title={t('detail.sourceVersion', { version: data.version })} close={() => setShowSource(false)}>
           <div className="page-list">
             {data.pages.map((page, i) => (
               <section key={i}>
-                <h3>Page {i + 1}</h3>
+                <h3>{t('common.page', { page: i + 1 })}</h3>
                 <pre>{page}</pre>
               </section>
             ))}
