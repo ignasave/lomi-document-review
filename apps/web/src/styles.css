@@ -826,6 +826,9 @@ blockquote {
   color: var(--ink);
   font-weight: 550;
 }
+.previous-evidence {
+  flex-basis: 100%;
+}
 .field-actions,
 .dialog-actions {
   display: flex;

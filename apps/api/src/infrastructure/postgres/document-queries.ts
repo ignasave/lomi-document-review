@@ -10,6 +10,7 @@ import {
 } from '@lomi/db/schema';
 import type { DocumentQueries } from '../../application/document-queries.ts';
 import { canRetryExtraction } from '../../domain/document.ts';
+import { latestNonFailedVersion } from './latest-non-failed-version.ts';
 
 function documentSummaries(database: typeof db) {
   const latest = database
@@ -51,21 +52,25 @@ function documentSummaries(database: typeof db) {
     );
 }
 
-// Compare a field with the same key on the previous version, including either review's correction.
-function reviewFields(versionId: string, documentId: string, version: number) {
+function reviewFields(
+  versionId: string,
+  documentId: string,
+  comparisonVersion: number | null,
+) {
   return sql`
     SELECT f.id,f.field_key AS "fieldKey",f.field_type AS "fieldType",
       f.value,coalesce(r.corrected_value,f.value) AS "effectiveValue",
       f.page,f.quote,f.gap_reason AS "gapReason",
       CASE WHEN r.id IS NOT NULL THEN jsonb_build_object('valueId',f.id,'action',r.action,
         'effectiveValue',coalesce(r.corrected_value,f.value),'note',r.note,'sourceReviewId',r.source_review_id) END AS review,
-      CASE WHEN pf.id IS NOT NULL THEN jsonb_build_object('fieldType',pf.field_type,'value',pf.value,'review',
+      CASE WHEN pf.id IS NOT NULL THEN jsonb_build_object('version',pv.version_number,'fieldType',pf.field_type,
+        'value',pf.value,'page',pf.page,'quote',pf.quote,'review',
         CASE WHEN pr.id IS NOT NULL THEN jsonb_build_object('valueId',pf.id,'action',pr.action,
           'effectiveValue',coalesce(pr.corrected_value,pf.value),'note',pr.note,'sourceReviewId',pr.source_review_id) END)
       END AS previous
     FROM extracted_values f
     LEFT JOIN reviews r ON r.value_id=f.id
-    LEFT JOIN document_versions pv ON pv.document_id=${documentId} AND pv.version_number=${version - 1}
+    LEFT JOIN document_versions pv ON pv.document_id=${documentId} AND pv.version_number=${comparisonVersion}
     LEFT JOIN extracted_values pf ON pf.version_id=pv.id AND pf.field_key=f.field_key
     LEFT JOIN reviews pr ON pr.value_id=pf.id
     WHERE f.version_id=${versionId} ORDER BY f.field_key`;
@@ -89,6 +94,9 @@ export function createDocumentQueries(database: typeof db): DocumentQueries {
     readDetail(id, version) {
       return database.transaction(
         async (tx) => {
+          const candidate = latestNonFailedVersion(tx, documents.id).as(
+            'candidate',
+          );
           const [row] = await tx
             .select({
               id: documents.id,
@@ -96,6 +104,10 @@ export function createDocumentQueries(database: typeof db): DocumentQueries {
               title: documents.title,
               version: documentVersions.versionNumber,
               versionId: documentVersions.id,
+              comparisonVersion: documentVersions.comparisonVersionNumber,
+              reviewableVersion: sql<
+                number | null
+              >`case when ${candidate.status}='extracted' then ${candidate.version} end`,
               status: documentVersions.status,
               pages: documentVersions.pages,
               extractionSource: extractionAttempts.source,
@@ -117,6 +129,7 @@ export function createDocumentQueries(database: typeof db): DocumentQueries {
               extractionAttempts,
               eq(extractionAttempts.id, documentVersions.currentAttemptId),
             )
+            .leftJoinLateral(candidate, sql`true`)
             .where(
               and(
                 eq(documents.id, id),
@@ -128,12 +141,12 @@ export function createDocumentQueries(database: typeof db): DocumentQueries {
             .orderBy(desc(documentVersions.versionNumber))
             .limit(1);
           if (!row) return undefined;
-          const { versionId, ...detail } = row;
+          const { versionId, comparisonVersion, ...detail } = row;
           const fields =
             row.status === 'extracted'
               ? (
                   await tx.execute<ReviewField>(
-                    reviewFields(versionId, id, row.version),
+                    reviewFields(versionId, id, comparisonVersion),
                   )
                 ).rows
               : [];

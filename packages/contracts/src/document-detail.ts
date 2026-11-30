@@ -8,6 +8,7 @@ export const documentDetailSchema = z.object({
   title: z.string(),
   type: documentTypeSchema,
   version: z.number().int().positive(),
+  reviewableVersion: z.number().int().positive().nullable(),
   status: extractionStatusSchema,
   extractionSource: z.enum(['recorded', 'live']).nullable(),
   versions: z.array(z.number().int().positive()),

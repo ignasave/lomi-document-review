@@ -56,6 +56,9 @@ export function createDocumentService(
 
     retryVersion(id: string, version: number) {
       return inTransaction(async (repository) => {
+        // Requeuing a failed successor freezes review of its predecessor.
+        if (!(await repository.lockDocument(id)))
+          return notFound('VERSION_NOT_FOUND');
         const target = await repository.lockVersion(id, version);
         if (!target) return notFound('VERSION_NOT_FOUND');
         if (!canRetryExtraction(target.status)) {

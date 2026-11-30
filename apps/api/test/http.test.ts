@@ -80,7 +80,8 @@ describe('published API contract', () => {
       expect(reply.statusCode).toBe(409);
       expect(reply.json()).toEqual({
         code: conflict.code,
-        message: 'A newer version is available for review.',
+        message:
+          'This version is read-only because a newer version was uploaded.',
         currentVersion: 2,
         requestId: expect.any(String),
       });

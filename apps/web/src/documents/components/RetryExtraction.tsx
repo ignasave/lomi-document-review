@@ -15,7 +15,7 @@ export function RetryExtraction({
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => api.retry(id, version),
-    onSuccess: () => refreshDocument(client, id, version),
+    onSuccess: () => refreshDocument(client, id),
   });
   return (
     <span className="retry">

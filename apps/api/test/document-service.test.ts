@@ -9,7 +9,7 @@ it.each(['queued', 'extracting', 'extracted'] as const)(
   async (status) => {
     const repository: DocumentRepository = {
       insertDocument: vi.fn(),
-      lockDocument: vi.fn(),
+      lockDocument: vi.fn().mockResolvedValue(true),
       insertNextVersion: vi.fn(),
       lockVersion: vi.fn().mockResolvedValue({ id: 'version-id', status }),
       requeueVersion: vi.fn(),

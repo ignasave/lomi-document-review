@@ -27,8 +27,14 @@ export const documentQueries = {
         version === undefined
           ? api.current(id, signal)
           : api.version(id, version, signal),
-      refetchInterval: (q) =>
-        isActive(q.state.data?.status) ? interval : false,
+      refetchInterval: (q) => {
+        const detail = q.state.data;
+        // An extracted predecessor can become editable again if all its successors fail.
+        return isActive(detail?.status) ||
+          (detail?.status === 'extracted' && detail.reviewableVersion === null)
+          ? interval
+          : false;
+      },
       refetchOnWindowFocus: false,
     }),
 };

@@ -21,6 +21,7 @@ const queued: DocumentDetail = {
   version: 1,
   extractionSource: null,
   versions: [1],
+  reviewableVersion: null,
   pages: [],
   fields: [],
   error: null,
@@ -232,6 +233,7 @@ it('keeps a cached numbered version read-only when its successor is uploaded', a
         ...original,
         version: url === path ? latest : 1,
         versions: latest === 2 ? [2, 1] : [1],
+        reviewableVersion: latest,
       });
     }),
   );

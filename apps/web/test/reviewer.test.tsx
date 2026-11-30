@@ -30,6 +30,7 @@ const summary: DocumentSummary = {
 };
 const detail: DocumentDetail = {
   ...summary,
+  reviewableVersion: 1,
   versions: [1],
   pages: ['Total due: $5,230.29'],
   error: null,
@@ -409,6 +410,47 @@ describe('review workspace', () => {
     });
   });
 
+  it('opens the editable predecessor from a failed upload and saves a review on that version', async () => {
+    const versions = [2, 1];
+    const failed = {
+      ...detail,
+      version: 2,
+      versions,
+      status: 'failed',
+      fields: [],
+      retryable: true,
+    };
+    const first = { ...detail, versions };
+    const posts = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posts(url, JSON.parse(String(init.body)));
+          return Response.json({
+            valueId: 'f-total',
+            action: 'approve',
+            effectiveValue: 523029,
+            note: null,
+            sourceReviewId: null,
+          });
+        }
+        return Response.json(url.endsWith('/versions/1') ? first : failed);
+      }),
+    );
+    app('/documents/doc-1');
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Review version 1' }),
+    );
+    const row = await screen.findByRole('article', { name: 'Total amount' });
+    fireEvent.click(within(row).getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(posts).toHaveBeenCalledWith('/api/values/f-total/review', {
+        action: 'approve',
+      }),
+    );
+  });
+
   it('uses each version’s field type for the original extraction and human correction', async () => {
     const fields = [
       {
@@ -419,6 +461,9 @@ describe('review workspace', () => {
         effectiveValue: 612645,
         quote: 'Adjusted total: 612,645 units',
         previous: {
+          version: 1,
+          page: 2,
+          quote: 'Total due: $5,230.29',
           fieldType: 'money',
           value: 523029,
           review: {
@@ -434,7 +479,13 @@ describe('review workspace', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
-        Response.json({ ...detail, version: 2, versions: [2, 1], fields }),
+        Response.json({
+          ...detail,
+          version: 3,
+          reviewableVersion: 3,
+          versions: [3, 2, 1],
+          fields,
+        }),
       ),
     );
     app('/documents/doc-1');
@@ -443,6 +494,11 @@ describe('review workspace', () => {
     expect(row.textContent).toContain('$5,230.29');
     expect(row.textContent).toContain('$5,200.00');
     expect(row.textContent).toContain('Verified discount');
+    expect(row.textContent).toContain('Previous reading · Version 1');
+    expect(row.textContent).toContain('Page 2');
+    expect(row.querySelector('.previous blockquote')?.textContent).toBe(
+      'Total due: $5,230.29',
+    );
   });
 
   it('aborts an obsolete fetch when navigation leaves the list', async () => {

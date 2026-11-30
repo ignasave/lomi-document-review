@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { RetryExtraction } from '../components/RetryExtraction';
 import { documentQueries, isActive } from '../queries';
+import { documentPath } from '../api';
 import { DocumentHeader } from './DocumentHeader';
 import { DocumentReview } from './DocumentReview';
 import { SourceTextDialog } from './SourceTextDialog';
@@ -91,6 +92,15 @@ function DocumentDetail({
           <FileSearch size={28} />
           <h2>{t('detail.failed')}</h2>
           <p>{document.error?.message ?? t('detail.unreadable')}</p>
+          {document.reviewableVersion !== null && (
+            <Link
+              to={documentPath(id) + '/versions/' + document.reviewableVersion}
+            >
+              {t('detail.reviewVersion', {
+                version: document.reviewableVersion,
+              })}
+            </Link>
+          )}
           {document.retryable && (
             <RetryExtraction id={id} version={document.version} />
           )}
@@ -99,7 +109,7 @@ function DocumentDetail({
       {document.status === 'extracted' && (
         <DocumentReview
           document={document}
-          historical={document.version < currentVersion}
+          historical={document.version !== document.reviewableVersion}
         />
       )}
       {showSource && (

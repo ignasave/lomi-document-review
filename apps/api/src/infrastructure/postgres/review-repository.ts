@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { DbTransaction } from '@lomi/db/client';
 import {
   documents,
@@ -7,6 +7,7 @@ import {
   reviews,
 } from '@lomi/db/schema';
 import type { ReviewRepository } from '../../application/reviews.ts';
+import { latestNonFailedVersion } from './latest-non-failed-version.ts';
 
 export function createReviewRepository(tx: DbTransaction): ReviewRepository {
   return {
@@ -29,12 +30,7 @@ export function createReviewRepository(tx: DbTransaction): ReviewRepository {
       return field;
     },
     async currentVersion(documentId) {
-      const [latest] = await tx
-        .select({ version: documentVersions.versionNumber })
-        .from(documentVersions)
-        .where(eq(documentVersions.documentId, documentId))
-        .orderBy(desc(documentVersions.versionNumber))
-        .limit(1);
+      const [latest] = await latestNonFailedVersion(tx, documentId);
       return latest.version;
     },
     async saveReview(valueId, review) {

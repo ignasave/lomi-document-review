@@ -14,8 +14,11 @@ export const reviewFieldSchema = z.object({
   review: reviewResultSchema.nullable(),
   previous: z
     .object({
+      version: z.number().int().positive(),
       fieldType: fieldTypeSchema,
       value: z.union([z.string(), z.number()]).nullable(),
+      page: z.number().int().positive().nullable(),
+      quote: z.string().nullable(),
       review: reviewResultSchema.nullable(),
     })
     .nullable(),

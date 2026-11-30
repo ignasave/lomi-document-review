@@ -80,7 +80,12 @@ export function DocumentHeader({
       </div>
       {document.version < currentVersion && (
         <p className="historic-notice">
-          <History size={15} /> {t('detail.historical')}{' '}
+          <History size={15} />{' '}
+          {t(
+            document.version === document.reviewableVersion
+              ? 'detail.newerFailed'
+              : 'detail.historical',
+          )}{' '}
           <Link to={path}>{t('common.currentLink')}</Link>
         </p>
       )}

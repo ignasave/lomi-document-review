@@ -9,11 +9,11 @@ function PreviousReading({
   previous: NonNullable<ReviewField['previous']>;
 }) {
   const { t } = useTranslation();
-  const { fieldType, value, review } = previous;
+  const { fieldType, value, review, version, page, quote } = previous;
   return (
     <div className="previous">
       <CornerUpLeft size={14} />
-      <span>{t('field.previous')}</span>
+      <span>{t('field.previous', { version })}</span>
       <b>{formatValue(fieldType, value)}</b>
       {review?.action === 'correct' ? (
         <>
@@ -31,6 +31,15 @@ function PreviousReading({
         <> · {reviewLabel(review)}</>
       )}
       {review?.note && <> · {review.note}</>}
+      {quote && (
+        <div className="previous-evidence">
+          <span>
+            {t('field.evidence')}
+            {page && <> · {t('common.page', { page })}</>}
+          </span>
+          <blockquote>{quote}</blockquote>
+        </div>
+      )}
     </div>
   );
 }

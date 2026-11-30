@@ -84,6 +84,7 @@ it('translates known saved diagnostics and preserves document content and unknow
     title: 'Source title',
     status: 'failed',
     version: 1,
+    reviewableVersion: null,
     extractionSource: null,
     versions: [1],
     retryable: true,

@@ -6,7 +6,8 @@ export const en = {
   versionNotFound: 'Version was not found.',
   fieldNotFound: 'Field was not found.',
   invalidReview: 'The decision or correction does not match this field.',
-  versionNotCurrent: 'A newer version is available for review.',
+  versionNotCurrent:
+    'This version is read-only because a newer version was uploaded.',
   versionNotFailed: 'Only a failed version can be retried.',
   invalidRequest: 'Invalid request.',
   internalError: 'The request could not be completed.',

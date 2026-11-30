@@ -308,7 +308,7 @@ describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
 
     const newVersion = (
       await db.query(
-        "UPDATE document_versions SET status='extracted',pages=ARRAY['42 percent'] WHERE document_id=$1 AND version_number=2 RETURNING id",
+        "UPDATE document_versions SET status='extracted',comparison_version_number=1,pages=ARRAY['42 percent'] WHERE document_id=$1 AND version_number=2 RETURNING id",
         [documentId],
       )
     ).rows[0].id;
@@ -357,73 +357,143 @@ describe.skipIf(!url)('API with isolated PostgreSQL schema', () => {
     });
   });
 
-  it.each(['upload-first', 'review-first'])(
-    'serializes review and version upload (%s)',
-    async (order) => {
-      const { documentId } = (
-        await upload('/documents', pdf, 'invoice')
-      ).json();
-      const field = await db.query<{ id: string }>(
-        `
+  it('reopens the last successful review after a failed upload and keeps the comparison used at publication', async () => {
+    const { documentId } = (await upload('/documents', pdf, 'invoice')).json();
+    const path = '/documents/' + documentId;
+    const publishField = async (
+      version: number,
+      comparison: number | null,
+      value: string,
+    ) => {
+      const result = await db.query<{ id: string }>(
+        `WITH ready AS (
+          UPDATE document_versions SET status='extracted',comparison_version_number=$3
+          WHERE document_id=$1 AND version_number=$2 RETURNING id
+        ) INSERT INTO extracted_values(version_id,field_key,field_type,value,page,quote)
+          SELECT id,'invoice_number','string',to_jsonb($4::text),1,$4 FROM ready RETURNING id`,
+        [documentId, version, comparison, value],
+      );
+      return result.rows[0].id;
+    };
+    const first = await publishField(1, null, 'INV-1');
+    await upload(path + '/versions', pdf);
+    await db.query(
+      "UPDATE document_versions SET status='failed' WHERE document_id=$1 AND version_number=2",
+      [documentId],
+    );
+    for (const route of [path, path + '/versions/1'])
+      expect((await app.inject(route)).json().reviewableVersion).toBe(1);
+    const approveFirst = () =>
+      app.inject({
+        method: 'POST',
+        url: '/values/' + first + '/review',
+        payload: { action: 'approve' },
+      });
+    expect((await approveFirst()).statusCode).toBe(200);
+    await upload(path + '/versions', pdf);
+    expect(
+      (await app.inject(path + '/versions/1')).json().reviewableVersion,
+    ).toBeNull();
+    expect((await approveFirst()).statusCode).toBe(409);
+    await publishField(3, 1, 'INV-3');
+    const expectComparison = async () => {
+      const detail = (await app.inject(path)).json();
+      expect(detail.reviewableVersion).toBe(3);
+      expect(detail.fields[0].previous).toMatchObject({
+        version: 1,
+        value: 'INV-1',
+        quote: 'INV-1',
+        page: 1,
+        review: { action: 'approve' },
+      });
+    };
+    await expectComparison();
+    expect(
+      (await app.inject({ method: 'POST', url: path + '/versions/2/retry' }))
+        .statusCode,
+    ).toBe(202);
+    await publishField(2, 1, 'INV-2');
+    await expectComparison();
+    expect((await approveFirst()).statusCode).toBe(409);
+  });
+
+  it.each([
+    ['upload', 'version-first'],
+    ['upload', 'review-first'],
+    ['retry', 'version-first'],
+    ['retry', 'review-first'],
+  ])('serializes review and version %s (%s)', async (operation, order) => {
+    const { documentId } = (await upload('/documents', pdf, 'invoice')).json();
+    const field = await db.query<{ id: string }>(
+      `
       WITH ready AS (
         UPDATE document_versions SET pages=ARRAY['total 10'],status='extracted' WHERE document_id=$1 RETURNING id
       ) INSERT INTO extracted_values(version_id,field_key,field_type,value,page,quote)
         SELECT id,'total_amount','money','1000',1,'total 10' FROM ready RETURNING id`,
+      [documentId],
+    );
+    const fieldId = field.rows[0]!.id;
+    const held = await db.connect();
+    const versionsPath = '/documents/' + documentId + '/versions';
+    if (operation === 'retry') {
+      await upload(versionsPath, pdf);
+      await db.query(
+        "UPDATE document_versions SET status='failed' WHERE document_id=$1 AND version_number=2",
         [documentId],
       );
-      const fieldId = field.rows[0]!.id;
-      const held = await db.connect();
-      const startUpload = () =>
-        upload('/documents/' + documentId + '/versions', pdf);
-      const startReview = async () =>
-        app.inject({
-          method: 'POST',
-          url: '/values/' + fieldId + '/review',
-          payload: { action: 'approve' },
-        });
-      async function waitForQueue(size: number) {
-        await expect
-          .poll(
-            async () =>
-              Number(
-                (
-                  await admin.query(
-                    "SELECT count(*) AS n FROM pg_stat_activity WHERE application_name=$1 AND wait_event_type='Lock'",
-                    [schema],
-                  )
-                ).rows[0].n,
-              ),
-            { timeout: 3000 },
-          )
-          .toBe(size);
-      }
-      await held.query('BEGIN');
-      try {
-        await held.query('SELECT id FROM documents WHERE id=$1 FOR UPDATE', [
-          documentId,
-        ]);
-        const first = order === 'upload-first' ? startUpload() : startReview();
-        await waitForQueue(1);
-        const second = order === 'upload-first' ? startReview() : startUpload();
-        await waitForQueue(2);
-        await held.query('COMMIT');
-        const results = await Promise.all([first, second]);
-        expect(results.map((r) => r.statusCode)).toEqual(
-          order === 'upload-first' ? [202, 409] : [200, 202],
-        );
-        const previous = await db.query(
-          'SELECT action FROM reviews WHERE value_id=$1',
-          [fieldId],
-        );
-        expect(previous.rows).toEqual(
-          order === 'upload-first' ? [] : [{ action: 'approve' }],
-        );
-      } finally {
-        await held.query('ROLLBACK');
-        held.release();
-      }
-    },
-  );
+    }
+    const startVersion = async () =>
+      operation === 'retry'
+        ? app.inject({ method: 'POST', url: versionsPath + '/2/retry' })
+        : upload(versionsPath, pdf);
+    const startReview = async () =>
+      app.inject({
+        method: 'POST',
+        url: '/values/' + fieldId + '/review',
+        payload: { action: 'approve' },
+      });
+    async function waitForQueue(size: number) {
+      await expect
+        .poll(
+          async () =>
+            Number(
+              (
+                await admin.query(
+                  "SELECT count(*) AS n FROM pg_stat_activity WHERE application_name=$1 AND wait_event_type='Lock'",
+                  [schema],
+                )
+              ).rows[0].n,
+            ),
+          { timeout: 3000 },
+        )
+        .toBe(size);
+    }
+    await held.query('BEGIN');
+    try {
+      await held.query('SELECT id FROM documents WHERE id=$1 FOR UPDATE', [
+        documentId,
+      ]);
+      const first = order === 'version-first' ? startVersion() : startReview();
+      await waitForQueue(1);
+      const second = order === 'version-first' ? startReview() : startVersion();
+      await waitForQueue(2);
+      await held.query('COMMIT');
+      const results = await Promise.all([first, second]);
+      expect(results.map((r) => r.statusCode)).toEqual(
+        order === 'version-first' ? [202, 409] : [200, 202],
+      );
+      const previous = await db.query(
+        'SELECT action FROM reviews WHERE value_id=$1',
+        [fieldId],
+      );
+      expect(previous.rows).toEqual(
+        order === 'version-first' ? [] : [{ action: 'approve' }],
+      );
+    } finally {
+      await held.query('ROLLBACK');
+      held.release();
+    }
+  });
 
   it('accepts exactly one retry for the failed version and preserves its original PDF', async () => {
     const { documentId } = (await upload('/documents', pdf, 'lease')).json();

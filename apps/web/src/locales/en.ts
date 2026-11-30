@@ -72,6 +72,9 @@ export const en = {
     source: 'Source text',
     sourceVersion: 'Source text · Version {{version}}',
     historical: 'Viewing a previous version.',
+    newerFailed:
+      'Newer uploads failed to extract. You can review this version.',
+    reviewVersion: 'Review version {{version}}',
     queued: 'Queued for extraction',
     extracting: 'Extracting fields',
     processing:
@@ -141,7 +144,7 @@ export const en = {
     reviewerNote: 'Reviewer note · {{note}}',
     evidence: 'Source evidence',
     missingEvidence: 'This field has no supporting passage.',
-    previous: 'Previous version',
+    previous: 'Previous reading · Version {{version}}',
     correctedTo: 'Corrected to <amount/>',
     confirm: 'Confirm absence',
     approve: 'Approve',
