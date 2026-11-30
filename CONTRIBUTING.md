@@ -10,6 +10,8 @@ Use `feat` for features, `fix` for bug fixes, `refactor` for restructuring, and 
 
 ## Local hooks
 
+Run `pnpm format` to apply the workspace Prettier configuration. Run `pnpm format:check` to check formatting locally with the same settings as CI.
+
 After installing the workspace dependencies, run `pnpm hooks:install` once per clone. This configures Git to use the versioned hooks in `.githooks/`.
 
-The pre-commit hook runs `git diff --cached --check` and lints the staged contents of added, copied, modified, and renamed TypeScript and TSX files. Resolve any whitespace errors or ESLint warnings and errors, then stage the corrections. The commit-msg hook checks the subject. Run `pnpm typecheck` and the tests for the changed workspaces before sharing your commits.
+The pre-commit hook checks staged changes for whitespace errors, checks formatting with Prettier, and runs ESLint on staged TypeScript and TSX files. Stage any fixes before committing. The commit-msg hook checks the subject. Run `pnpm typecheck` and the tests for the changed workspaces before sharing your commits.

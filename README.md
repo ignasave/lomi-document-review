@@ -36,12 +36,12 @@ The three initial documents use recorded responses from OpenAI’s `gpt-5.4-mini
 
 ## How it runs
 
-| Workspace | Responsibility |
-| --- | --- |
-| `apps/web` | React, Vite and TanStack Query. Poll while documents are processing and refresh the affected views after a write. |
-| `apps/api` | Fastify, multipart upload validation, Zod response contracts, review writes and Swagger UI. |
-| `apps/worker` | BullMQ, PDF parsing with unpdf, structured extraction through OpenAI, citation validation and review inheritance. |
-| `packages/db`, `packages/contracts` | Drizzle's PostgreSQL schema and connection pool, SQL migrations, and shared Zod schemas. |
+| Workspace                           | Responsibility                                                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `apps/web`                          | React, Vite and TanStack Query. Poll while documents are processing and refresh the affected views after a write. |
+| `apps/api`                          | Fastify, multipart upload validation, Zod response contracts, review writes and Swagger UI.                       |
+| `apps/worker`                       | BullMQ, PDF parsing with unpdf, structured extraction through OpenAI, citation validation and review inheritance. |
+| `packages/db`, `packages/contracts` | Drizzle's PostgreSQL schema and connection pool, SQL migrations, and shared Zod schemas.                          |
 
 A document groups immutable PDF versions. A version owns its pages, extraction attempts and one value per expected field. A review stores the human decision separately from the original extraction and links to its source when inherited. Progress counts each field once. The UI polls while extraction is active because the result arrives asynchronously. Submitting a review from an older tab returns a conflict so a correction cannot land on the wrong version.
 

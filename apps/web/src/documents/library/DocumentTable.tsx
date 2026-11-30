@@ -1,16 +1,16 @@
-import type { DocumentSummary } from '@lomi/contracts/document-summary'
-import { ArrowRight } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { ProgressTrack } from '../../components/ProgressTrack'
-import { documentPath } from '../api'
-import { DocumentIcon } from '../components/DocumentIcon'
-import { ExtractionStatusBadge } from '../components/ExtractionStatusBadge'
-import { RetryExtraction } from '../components/RetryExtraction'
-import { reviewedCount } from '../presentation'
+import type { DocumentSummary } from '@lomi/contracts/document-summary';
+import { ArrowRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { ProgressTrack } from '../../components/ProgressTrack';
+import { documentPath } from '../api';
+import { DocumentIcon } from '../components/DocumentIcon';
+import { ExtractionStatusBadge } from '../components/ExtractionStatusBadge';
+import { RetryExtraction } from '../components/RetryExtraction';
+import { reviewedCount } from '../presentation';
 
 export function DocumentTable({ documents }: { documents: DocumentSummary[] }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation();
   return (
     <div className="table-scroll">
       <table>
@@ -30,14 +30,14 @@ export function DocumentTable({ documents }: { documents: DocumentSummary[] }) {
         </tbody>
       </table>
     </div>
-  )
+  );
 }
 
 function DocumentRow({ doc }: { doc: DocumentSummary }) {
-  const { t } = useTranslation()
-  const reviewed = reviewedCount(doc.progress)
-  const total = doc.progress.pending + reviewed
-  const path = documentPath(doc.id)
+  const { t } = useTranslation();
+  const reviewed = reviewedCount(doc.progress);
+  const total = doc.progress.pending + reviewed;
+  const path = documentPath(doc.id);
   return (
     <tr>
       <td>
@@ -60,17 +60,22 @@ function DocumentRow({ doc }: { doc: DocumentSummary }) {
         </div>
       </td>
       <td>
-        <span className="version-chip">{t('library.shortVersion', { version: doc.version })}</span>
+        <span className="version-chip">
+          {t('library.shortVersion', { version: doc.version })}
+        </span>
       </td>
       <td>
         <ExtractionStatusBadge state={doc.status} />
-        {doc.status === 'failed' && <RetryExtraction id={doc.id} version={doc.version} />}
+        {doc.status === 'failed' && (
+          <RetryExtraction id={doc.id} version={doc.version} />
+        )}
       </td>
       <td>
         {total ? (
           <div className="row-progress">
             <span>
-              <strong>{t('value.number', { amount: reviewed })}</strong> / {t('value.number', { amount: total })}
+              <strong>{t('value.number', { amount: reviewed })}</strong> /{' '}
+              {t('value.number', { amount: total })}
             </span>
             <ProgressTrack completed={reviewed} total={total} />
           </div>
@@ -79,10 +84,14 @@ function DocumentRow({ doc }: { doc: DocumentSummary }) {
         )}
       </td>
       <td>
-        <Link to={path} className="row-arrow" aria-label={t('library.openTitle', { title: doc.title })}>
+        <Link
+          to={path}
+          className="row-arrow"
+          aria-label={t('library.openTitle', { title: doc.title })}
+        >
           <ArrowRight size={16} />
         </Link>
       </td>
     </tr>
-  )
+  );
 }

@@ -1,7 +1,9 @@
-import type { FastifyPluginAsync } from 'fastify'
+import type { FastifyPluginAsync } from 'fastify';
 
 const healthRoute: FastifyPluginAsync = async (api) => {
-  api.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }))
-}
+  api.get('/health', { schema: { hide: true } }, async () => ({
+    status: 'ok',
+  }));
+};
 
-export default healthRoute
+export default healthRoute;

@@ -8,6 +8,8 @@
   },
   "scripts": {
     "hooks:install": "git config --local core.hooksPath .githooks",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "build": "turbo run build",
     "lint": "turbo run lint && eslint tests --max-warnings=0",
     "typecheck": "turbo run typecheck && tsc --noEmit -p tests/tsconfig.json",
@@ -25,6 +27,7 @@
     "eslint": "^9",
     "@eslint/js": "^9",
     "typescript-eslint": "^8",
+    "prettier": "3.10.1",
     "turbo": "^2",
     "typescript": "~5.9.3",
     "vitest": "^4.1",

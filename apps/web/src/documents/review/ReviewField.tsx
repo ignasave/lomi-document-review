@@ -1,49 +1,57 @@
-import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check, Pencil } from 'lucide-react'
-import type { ReviewField as Field } from '@lomi/contracts/review-field'
-import type { ReviewInput } from '@lomi/contracts/review-input'
-import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { ErrorNotice } from '../../components/ErrorNotice'
-import { api, documentPath, RequestError } from '../api'
-import { fieldLabel } from '../presentation'
-import { refreshDocument } from '../queries'
-import { CorrectionForm } from './CorrectionForm'
-import { FieldReading } from './FieldReading'
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Check, Pencil } from 'lucide-react';
+import type { ReviewField as Field } from '@lomi/contracts/review-field';
+import type { ReviewInput } from '@lomi/contracts/review-input';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { ErrorNotice } from '../../components/ErrorNotice';
+import { api, documentPath, RequestError } from '../api';
+import { fieldLabel } from '../presentation';
+import { refreshDocument } from '../queries';
+import { CorrectionForm } from './CorrectionForm';
+import { FieldReading } from './FieldReading';
 
 interface ReviewFieldProps {
-  field: Field
-  id: string
-  version: number
-  historical: boolean
+  field: Field;
+  id: string;
+  version: number;
+  historical: boolean;
 }
 
-export function ReviewField({ field, id, version, historical }: ReviewFieldProps) {
-  const { t } = useTranslation()
-  const client = useQueryClient()
-  const [editing, setEditing] = useState(false)
+export function ReviewField({
+  field,
+  id,
+  version,
+  historical,
+}: ReviewFieldProps) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [editing, setEditing] = useState(false);
   const mutation = useMutation({
     mutationFn: (body: ReviewInput) => api.review(field.id, body),
     onSuccess: async () => {
-      setEditing(false)
-      await refreshDocument(client, id, version)
+      setEditing(false);
+      await refreshDocument(client, id, version);
     },
-  })
-  const label = fieldLabel(field.fieldKey)
+  });
+  const label = fieldLabel(field.fieldKey);
   const conflictVersion =
-    mutation.error instanceof RequestError && mutation.error.code === 'VERSION_NOT_CURRENT'
+    mutation.error instanceof RequestError &&
+    mutation.error.code === 'VERSION_NOT_CURRENT'
       ? mutation.error.currentVersion
-      : undefined
+      : undefined;
 
   function startEditing() {
-    mutation.reset()
-    setEditing(true)
+    mutation.reset();
+    setEditing(true);
   }
 
   return (
     <article
-      className={'field-card' + (field.review?.sourceReviewId ? ' inherited' : '')}
+      className={
+        'field-card' + (field.review?.sourceReviewId ? ' inherited' : '')
+      }
       aria-label={label}
       data-field={field.fieldKey}
     >
@@ -54,13 +62,21 @@ export function ReviewField({ field, id, version, historical }: ReviewFieldProps
             <button
               className="button approve"
               disabled={mutation.isPending}
-              onClick={() => mutation.mutate({ action: field.value === null ? 'confirm_absence' : 'approve' })}
+              onClick={() =>
+                mutation.mutate({
+                  action: field.value === null ? 'confirm_absence' : 'approve',
+                })
+              }
             >
               <Check size={14} />
               {t(field.value === null ? 'field.confirm' : 'field.approve')}
             </button>
           )}
-          <button className="text-button" disabled={mutation.isPending} onClick={startEditing}>
+          <button
+            className="text-button"
+            disabled={mutation.isPending}
+            onClick={startEditing}
+          >
             <Pencil size={13} />
             {t(field.review ? 'field.edit' : 'field.correct')}
           </button>
@@ -76,10 +92,13 @@ export function ReviewField({ field, id, version, historical }: ReviewFieldProps
       )}
       {mutation.error && <ErrorNotice error={mutation.error} />}
       {conflictVersion && (
-        <Link className="open-current" to={documentPath(id) + '/versions/' + conflictVersion}>
+        <Link
+          className="open-current"
+          to={documentPath(id) + '/versions/' + conflictVersion}
+        >
           {t('common.currentLink')}
         </Link>
       )}
     </article>
-  )
+  );
 }

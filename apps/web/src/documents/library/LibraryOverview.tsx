@@ -1,12 +1,21 @@
-import type { DocumentSummary } from '@lomi/contracts/document-summary'
-import { CheckCheck, CircleDot, FileStack } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
-import { reviewedCount } from '../presentation'
+import type { DocumentSummary } from '@lomi/contracts/document-summary';
+import { CheckCheck, CircleDot, FileStack } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { reviewedCount } from '../presentation';
 
-export function LibraryOverview({ documents }: { documents?: DocumentSummary[] }) {
-  const { t } = useTranslation()
+export function LibraryOverview({
+  documents,
+}: {
+  documents?: DocumentSummary[];
+}) {
+  const { t } = useTranslation();
   const counts = [
-    { tone: 'documents', label: 'library.documents', count: documents?.length, Icon: FileStack },
+    {
+      tone: 'documents',
+      label: 'library.documents',
+      count: documents?.length,
+      Icon: FileStack,
+    },
     {
       tone: 'pending',
       label: 'library.pending',
@@ -16,10 +25,13 @@ export function LibraryOverview({ documents }: { documents?: DocumentSummary[] }
     {
       tone: 'reviewed',
       label: 'library.reviewed',
-      count: documents?.reduce((sum, doc) => sum + reviewedCount(doc.progress), 0),
+      count: documents?.reduce(
+        (sum, doc) => sum + reviewedCount(doc.progress),
+        0,
+      ),
       Icon: CheckCheck,
     },
-  ] as const
+  ] as const;
   return (
     <section aria-label={t('library.overview')} className="stats">
       {counts.map(({ tone, label, count, Icon }) => (
@@ -34,5 +46,5 @@ export function LibraryOverview({ documents }: { documents?: DocumentSummary[] }
         </div>
       ))}
     </section>
-  )
+  );
 }

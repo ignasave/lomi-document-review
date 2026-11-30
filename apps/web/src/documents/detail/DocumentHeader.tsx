@@ -1,25 +1,29 @@
-import type { DocumentDetail } from '@lomi/contracts/document-detail'
-import { FileText, History } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
-import { documentPath } from '../api'
-import { DocumentIcon } from '../components/DocumentIcon'
-import { ExtractionStatusBadge } from '../components/ExtractionStatusBadge'
-import { UploadButton } from '../upload/UploadButton'
+import type { DocumentDetail } from '@lomi/contracts/document-detail';
+import { FileText, History } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router-dom';
+import { documentPath } from '../api';
+import { DocumentIcon } from '../components/DocumentIcon';
+import { ExtractionStatusBadge } from '../components/ExtractionStatusBadge';
+import { UploadButton } from '../upload/UploadButton';
 
 interface DocumentHeaderProps {
-  document: DocumentDetail
-  currentVersion: number
-  onOpenSource: () => void
+  document: DocumentDetail;
+  currentVersion: number;
+  onOpenSource: () => void;
 }
 
-export function DocumentHeader({ document, currentVersion, onOpenSource }: DocumentHeaderProps) {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  const path = documentPath(document.id)
+export function DocumentHeader({
+  document,
+  currentVersion,
+  onOpenSource,
+}: DocumentHeaderProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const path = documentPath(document.id);
 
   function selectVersion(version: number) {
-    navigate(version === currentVersion ? path : path + '/versions/' + version)
+    navigate(version === currentVersion ? path : path + '/versions/' + version);
   }
 
   return (
@@ -28,7 +32,8 @@ export function DocumentHeader({ document, currentVersion, onOpenSource }: Docum
         <DocumentIcon type={document.type} />
         <div>
           <div className="type-sub">
-            {t(`types.${document.type}`)} <i>·</i> {t('common.version', { version: document.version })}
+            {t(`types.${document.type}`)} <i>·</i>{' '}
+            {t('common.version', { version: document.version })}
             {document.extractionSource === 'recorded' && (
               <>
                 {' '}
@@ -49,11 +54,18 @@ export function DocumentHeader({ document, currentVersion, onOpenSource }: Docum
               value={document.version}
               onChange={(event) => selectVersion(Number(event.target.value))}
             >
-              {[...document.versions].sort((a, b) => b - a).map((version) => (
-                <option value={version} key={version}>
-                  {t(version === currentVersion ? 'detail.currentVersion' : 'common.version', { version })}
-                </option>
-              ))}
+              {[...document.versions]
+                .sort((a, b) => b - a)
+                .map((version) => (
+                  <option value={version} key={version}>
+                    {t(
+                      version === currentVersion
+                        ? 'detail.currentVersion'
+                        : 'common.version',
+                      { version },
+                    )}
+                  </option>
+                ))}
             </select>
           </label>
         </div>
@@ -73,5 +85,5 @@ export function DocumentHeader({ document, currentVersion, onOpenSource }: Docum
         </p>
       )}
     </>
-  )
+  );
 }

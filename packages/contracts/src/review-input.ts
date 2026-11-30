@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod';
 
 export const reviewInputSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('approve') }),
@@ -8,6 +8,6 @@ export const reviewInputSchema = z.discriminatedUnion('action', [
     note: z.string().optional(),
   }),
   z.strictObject({ action: z.literal('confirm_absence') }),
-])
+]);
 
-export type ReviewInput = z.infer<typeof reviewInputSchema>
+export type ReviewInput = z.infer<typeof reviewInputSchema>;

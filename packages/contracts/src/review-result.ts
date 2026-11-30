@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod';
 
 export const reviewResultSchema = z.object({
   valueId: z.string().min(1),
@@ -6,6 +6,6 @@ export const reviewResultSchema = z.object({
   effectiveValue: z.union([z.string(), z.number()]).nullable(),
   note: z.string().nullable(),
   sourceReviewId: z.string().nullable(),
-})
+});
 
-export type ReviewResult = z.infer<typeof reviewResultSchema>
+export type ReviewResult = z.infer<typeof reviewResultSchema>;

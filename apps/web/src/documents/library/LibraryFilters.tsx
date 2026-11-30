@@ -1,23 +1,28 @@
-import { useTranslation } from 'react-i18next'
-import { Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next';
+import { Search } from 'lucide-react';
 
 const filters = [
   { value: 'all', label: 'common.allDocuments' },
   { value: 'pending', label: 'common.needsReview' },
   { value: 'done', label: 'common.reviewed' },
-] as const
+] as const;
 
-export type ReviewFilter = (typeof filters)[number]['value']
+export type ReviewFilter = (typeof filters)[number]['value'];
 
 interface LibraryFiltersProps {
-  search: string
-  filter: ReviewFilter
-  onSearch: (search: string) => void
-  onFilter: (filter: ReviewFilter) => void
+  search: string;
+  filter: ReviewFilter;
+  onSearch: (search: string) => void;
+  onFilter: (filter: ReviewFilter) => void;
 }
 
-export function LibraryFilters({ search, filter, onSearch, onFilter }: LibraryFiltersProps) {
-  const { t } = useTranslation()
+export function LibraryFilters({
+  search,
+  filter,
+  onSearch,
+  onFilter,
+}: LibraryFiltersProps) {
+  const { t } = useTranslation();
   return (
     <div className="table-toolbar">
       <div className="filters" role="group" aria-label={t('library.filter')}>
@@ -43,5 +48,5 @@ export function LibraryFilters({ search, filter, onSearch, onFilter }: LibraryFi
         />
       </label>
     </div>
-  )
+  );
 }

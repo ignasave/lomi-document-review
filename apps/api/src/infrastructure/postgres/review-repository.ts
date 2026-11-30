@@ -1,7 +1,12 @@
-import { desc, eq, sql } from 'drizzle-orm'
-import type { DbTransaction } from '@lomi/db/client'
-import { documents, documentVersions, extractedValues, reviews } from '@lomi/db/schema'
-import type { ReviewRepository } from '../../application/reviews.ts'
+import { desc, eq, sql } from 'drizzle-orm';
+import type { DbTransaction } from '@lomi/db/client';
+import {
+  documents,
+  documentVersions,
+  extractedValues,
+  reviews,
+} from '@lomi/db/schema';
+import type { ReviewRepository } from '../../application/reviews.ts';
 
 export function createReviewRepository(tx: DbTransaction): ReviewRepository {
   return {
@@ -14,11 +19,14 @@ export function createReviewRepository(tx: DbTransaction): ReviewRepository {
           value: extractedValues.value,
         })
         .from(extractedValues)
-        .innerJoin(documentVersions, eq(documentVersions.id, extractedValues.versionId))
+        .innerJoin(
+          documentVersions,
+          eq(documentVersions.id, extractedValues.versionId),
+        )
         .innerJoin(documents, eq(documents.id, documentVersions.documentId))
         .where(eq(extractedValues.id, valueId))
-        .for('update', { of: documents })
-      return field
+        .for('update', { of: documents });
+      return field;
     },
     async currentVersion(documentId) {
       const [latest] = await tx
@@ -26,8 +34,8 @@ export function createReviewRepository(tx: DbTransaction): ReviewRepository {
         .from(documentVersions)
         .where(eq(documentVersions.documentId, documentId))
         .orderBy(desc(documentVersions.versionNumber))
-        .limit(1)
-      return latest.version
+        .limit(1);
+      return latest.version;
     },
     async saveReview(valueId, review) {
       await tx
@@ -44,7 +52,7 @@ export function createReviewRepository(tx: DbTransaction): ReviewRepository {
           },
           setWhere: sql`(${reviews.action}, ${reviews.correctedValue}, ${reviews.note}, ${reviews.sourceReviewId})
             is distinct from (excluded.action, excluded.corrected_value, excluded.note, null::uuid)`,
-        })
+        });
     },
-  }
+  };
 }

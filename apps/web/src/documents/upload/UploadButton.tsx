@@ -1,11 +1,11 @@
-import { ArrowUpFromLine } from 'lucide-react'
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { UploadDialog } from './UploadDialog'
+import { ArrowUpFromLine } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { UploadDialog } from './UploadDialog';
 
 export function UploadButton({ id }: { id?: string }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   return (
     <>
       <button className="button primary" onClick={() => setOpen(true)}>
@@ -14,5 +14,5 @@ export function UploadButton({ id }: { id?: string }) {
       </button>
       {open && <UploadDialog id={id} onClose={() => setOpen(false)} />}
     </>
-  )
+  );
 }

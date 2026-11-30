@@ -1,6 +1,6 @@
-import { z } from 'zod'
-import { fieldTypeSchema } from './field-type.ts'
-import { reviewResultSchema } from './review-result.ts'
+import { z } from 'zod';
+import { fieldTypeSchema } from './field-type.ts';
+import { reviewResultSchema } from './review-result.ts';
 
 export const reviewFieldSchema = z.object({
   id: z.string().min(1),
@@ -19,6 +19,6 @@ export const reviewFieldSchema = z.object({
       review: reviewResultSchema.nullable(),
     })
     .nullable(),
-})
+});
 
-export type ReviewField = z.infer<typeof reviewFieldSchema>
+export type ReviewField = z.infer<typeof reviewFieldSchema>;

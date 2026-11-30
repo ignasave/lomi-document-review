@@ -1,7 +1,7 @@
-import { z } from 'zod'
-import { reviewFieldSchema } from './review-field.ts'
-import { documentTypeSchema } from './document-type.ts'
-import { extractionStatusSchema } from './extraction-status.ts'
+import { z } from 'zod';
+import { reviewFieldSchema } from './review-field.ts';
+import { documentTypeSchema } from './document-type.ts';
+import { extractionStatusSchema } from './extraction-status.ts';
 
 export const documentDetailSchema = z.object({
   id: z.string().min(1),
@@ -15,6 +15,6 @@ export const documentDetailSchema = z.object({
   fields: z.array(reviewFieldSchema),
   error: z.object({ code: z.string(), message: z.string() }).nullable(),
   retryable: z.boolean(),
-})
+});
 
-export type DocumentDetail = z.infer<typeof documentDetailSchema>
+export type DocumentDetail = z.infer<typeof documentDetailSchema>;

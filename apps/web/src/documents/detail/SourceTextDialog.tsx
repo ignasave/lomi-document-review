@@ -1,14 +1,18 @@
-import { useTranslation } from 'react-i18next'
-import { Dialog } from '../../components/Dialog'
+import { useTranslation } from 'react-i18next';
+import { Dialog } from '../../components/Dialog';
 
 interface SourceTextDialogProps {
-  pages: string[]
-  version: number
-  onClose: () => void
+  pages: string[];
+  version: number;
+  onClose: () => void;
 }
 
-export function SourceTextDialog({ pages, version, onClose }: SourceTextDialogProps) {
-  const { t } = useTranslation()
+export function SourceTextDialog({
+  pages,
+  version,
+  onClose,
+}: SourceTextDialogProps) {
+  const { t } = useTranslation();
   return (
     <Dialog title={t('detail.sourceVersion', { version })} onClose={onClose}>
       <div className="page-list">
@@ -20,5 +24,5 @@ export function SourceTextDialog({ pages, version, onClose }: SourceTextDialogPr
         ))}
       </div>
     </Dialog>
-  )
+  );
 }

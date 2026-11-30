@@ -1,13 +1,19 @@
-import type { DocumentDetail } from '@lomi/contracts/document-detail'
-import { CheckCheck, CircleDot } from 'lucide-react'
-import { Trans, useTranslation } from 'react-i18next'
-import { ProgressTrack } from '../../components/ProgressTrack'
-import { ReviewField } from '../review/ReviewField'
+import type { DocumentDetail } from '@lomi/contracts/document-detail';
+import { CheckCheck, CircleDot } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import { ProgressTrack } from '../../components/ProgressTrack';
+import { ReviewField } from '../review/ReviewField';
 
-export function DocumentReview({ document, historical }: { document: DocumentDetail; historical: boolean }) {
-  const { t } = useTranslation()
-  const pending = document.fields.filter((field) => !field.review)
-  const reviewed = document.fields.filter((field) => field.review)
+export function DocumentReview({
+  document,
+  historical,
+}: {
+  document: DocumentDetail;
+  historical: boolean;
+}) {
+  const { t } = useTranslation();
+  const pending = document.fields.filter((field) => !field.review);
+  const reviewed = document.fields.filter((field) => field.review);
   const groups = [
     {
       headingId: 'pending-heading',
@@ -28,7 +34,7 @@ export function DocumentReview({ document, historical }: { document: DocumentDet
       fields: reviewed,
       empty: <p className="group-empty">{t('detail.noReviews')}</p>,
     },
-  ]
+  ];
 
   return (
     <>
@@ -44,10 +50,17 @@ export function DocumentReview({ document, historical }: { document: DocumentDet
             />
           </strong>
         </div>
-        <ProgressTrack completed={reviewed.length} total={document.fields.length} />
+        <ProgressTrack
+          completed={reviewed.length}
+          total={document.fields.length}
+        />
       </section>
       {groups.map(({ headingId, title, Icon, fields, empty }) => (
-        <section key={headingId} aria-labelledby={headingId} className="review-group">
+        <section
+          key={headingId}
+          aria-labelledby={headingId}
+          className="review-group"
+        >
           <h2 id={headingId}>
             <Icon size={18} /> {title}{' '}
             <span>{t('value.number', { amount: fields.length })}</span>
@@ -66,5 +79,5 @@ export function DocumentReview({ document, historical }: { document: DocumentDet
         </section>
       ))}
     </>
-  )
+  );
 }

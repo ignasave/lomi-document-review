@@ -27,10 +27,20 @@ export const en = {
     page: 'Page {{page}}',
   },
   types: { invoice: 'Invoice', lease: 'Lease', market_report: 'Market report' },
-  collections: { invoice: 'Invoices', lease: 'Leases', market_report: 'Market reports' },
-  status: { queued: 'Queued', extracting: 'Extracting', extracted: 'Extracted', failed: 'Failed' },
+  collections: {
+    invoice: 'Invoices',
+    lease: 'Leases',
+    market_report: 'Market reports',
+  },
+  status: {
+    queued: 'Queued',
+    extracting: 'Extracting',
+    extracted: 'Extracted',
+    failed: 'Failed',
+  },
   library: {
-    description: 'Manage documents and review extracted fields against their sources.',
+    description:
+      'Manage documents and review extracted fields against their sources.',
     overview: 'Review overview',
     documents: 'Documents',
     pending: 'Fields to review',
@@ -64,11 +74,14 @@ export const en = {
     historical: 'Viewing a previous version.',
     queued: 'Queued for extraction',
     extracting: 'Extracting fields',
-    processing: 'You can close this page. The document will be ready for review when extraction finishes.',
+    processing:
+      'You can close this page. The document will be ready for review when extraction finishes.',
     failed: 'Extraction failed',
     unreadable: 'The PDF could not be processed.',
-    reviewedCount_one: '{{reviewed, number}} <secondary>of {{count, number}} field reviewed</secondary>',
-    reviewedCount_other: '{{reviewed, number}} <secondary>of {{count, number}} fields reviewed</secondary>',
+    reviewedCount_one:
+      '{{reviewed, number}} <secondary>of {{count, number}} field reviewed</secondary>',
+    reviewedCount_other:
+      '{{reviewed, number}} <secondary>of {{count, number}} fields reviewed</secondary>',
     allReviewed: 'All fields in this version have been reviewed.',
     noReviews: 'Approved and corrected fields appear here.',
   },
@@ -109,7 +122,8 @@ export const en = {
     absent: 'No value found',
     money: '{{amount, currency(USD)}}',
     number: '{{amount, number(maximumSignificantDigits: 21)}}',
-    percent: '{{amount, number(style: unit; unit: percent; maximumSignificantDigits: 21)}}',
+    percent:
+      '{{amount, number(style: unit; unit: percent; maximumSignificantDigits: 21)}}',
     date: '{{date, datetime(year: numeric; month: short; day: numeric; timeZone: UTC)}}',
   },
   decisions: {
@@ -148,4 +162,4 @@ export const en = {
     date: 'Enter a valid date.',
     number: 'Enter a number.',
   },
-} as const
+} as const;

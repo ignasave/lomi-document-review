@@ -1,10 +1,15 @@
-import { and, desc, eq, sql } from 'drizzle-orm'
-import type { DocumentDetail } from '@lomi/contracts/document-detail'
-import type { ReviewField } from '@lomi/contracts/review-field'
-import type { db } from '@lomi/db/client'
-import { documents, documentVersions, extractionAttempts, versionReviewProgress } from '@lomi/db/schema'
-import type { DocumentQueries } from '../../application/document-queries.ts'
-import { canRetryExtraction } from '../../domain/document.ts'
+import { and, desc, eq, sql } from 'drizzle-orm';
+import type { DocumentDetail } from '@lomi/contracts/document-detail';
+import type { ReviewField } from '@lomi/contracts/review-field';
+import type { db } from '@lomi/db/client';
+import {
+  documents,
+  documentVersions,
+  extractionAttempts,
+  versionReviewProgress,
+} from '@lomi/db/schema';
+import type { DocumentQueries } from '../../application/document-queries.ts';
+import { canRetryExtraction } from '../../domain/document.ts';
 
 function documentSummaries(database: typeof db) {
   const latest = database
@@ -18,7 +23,7 @@ function documentSummaries(database: typeof db) {
     .where(eq(documentVersions.documentId, documents.id))
     .orderBy(desc(documentVersions.versionNumber))
     .limit(1)
-    .as('latest')
+    .as('latest');
   return database
     .select({
       id: documents.id,
@@ -36,8 +41,14 @@ function documentSummaries(database: typeof db) {
     })
     .from(documents)
     .innerJoinLateral(latest, sql`true`)
-    .leftJoin(extractionAttempts, eq(extractionAttempts.id, latest.currentAttemptId))
-    .leftJoin(versionReviewProgress, eq(versionReviewProgress.versionId, latest.id))
+    .leftJoin(
+      extractionAttempts,
+      eq(extractionAttempts.id, latest.currentAttemptId),
+    )
+    .leftJoin(
+      versionReviewProgress,
+      eq(versionReviewProgress.versionId, latest.id),
+    );
 }
 
 // Compare a field with the same key on the previous version, including either review's correction.
@@ -57,18 +68,23 @@ function reviewFields(versionId: string, documentId: string, version: number) {
     LEFT JOIN document_versions pv ON pv.document_id=${documentId} AND pv.version_number=${version - 1}
     LEFT JOIN extracted_values pf ON pf.version_id=pv.id AND pf.field_key=f.field_key
     LEFT JOIN reviews pr ON pr.value_id=pf.id
-    WHERE f.version_id=${versionId} ORDER BY f.field_key`
+    WHERE f.version_id=${versionId} ORDER BY f.field_key`;
 }
 
 export function createDocumentQueries(database: typeof db): DocumentQueries {
   return {
     async listDocuments() {
-      return documentSummaries(database).orderBy(desc(documents.createdAt), documents.id)
+      return documentSummaries(database).orderBy(
+        desc(documents.createdAt),
+        documents.id,
+      );
     },
     async readProgress(id) {
-      const [row] = await documentSummaries(database).where(eq(documents.id, id))
-      if (!row) return undefined
-      return { version: row.version, status: row.status, ...row.progress }
+      const [row] = await documentSummaries(database).where(
+        eq(documents.id, id),
+      );
+      if (!row) return undefined;
+      return { version: row.version, status: row.status, ...row.progress };
     },
     readDetail(id, version) {
       return database.transaction(
@@ -83,32 +99,52 @@ export function createDocumentQueries(database: typeof db): DocumentQueries {
               status: documentVersions.status,
               pages: documentVersions.pages,
               extractionSource: extractionAttempts.source,
-              error: sql<DocumentDetail['error']>`case when ${documentVersions.errorCode} is not null then
+              error: sql<
+                DocumentDetail['error']
+              >`case when ${documentVersions.errorCode} is not null then
                 jsonb_build_object('code', ${documentVersions.errorCode}, 'message', ${documentVersions.errorMessage}) end`,
-              versions: sql<number[]>`array(select version_number from document_versions
+              versions: sql<
+                number[]
+              >`array(select version_number from document_versions
                 where document_id=${documents.id} order by version_number desc)`,
             })
             .from(documents)
-            .innerJoin(documentVersions, eq(documentVersions.documentId, documents.id))
-            .leftJoin(extractionAttempts, eq(extractionAttempts.id, documentVersions.currentAttemptId))
+            .innerJoin(
+              documentVersions,
+              eq(documentVersions.documentId, documents.id),
+            )
+            .leftJoin(
+              extractionAttempts,
+              eq(extractionAttempts.id, documentVersions.currentAttemptId),
+            )
             .where(
               and(
                 eq(documents.id, id),
-                version === undefined ? undefined : eq(documentVersions.versionNumber, version),
+                version === undefined
+                  ? undefined
+                  : eq(documentVersions.versionNumber, version),
               ),
             )
             .orderBy(desc(documentVersions.versionNumber))
-            .limit(1)
-          if (!row) return undefined
-          const { versionId, ...detail } = row
+            .limit(1);
+          if (!row) return undefined;
+          const { versionId, ...detail } = row;
           const fields =
             row.status === 'extracted'
-              ? (await tx.execute<ReviewField>(reviewFields(versionId, id, row.version))).rows
-              : []
-          return { ...detail, fields, retryable: canRetryExtraction(detail.status) }
+              ? (
+                  await tx.execute<ReviewField>(
+                    reviewFields(versionId, id, row.version),
+                  )
+                ).rows
+              : [];
+          return {
+            ...detail,
+            fields,
+            retryable: canRetryExtraction(detail.status),
+          };
         },
         { isolationLevel: 'repeatable read', accessMode: 'read only' },
-      )
+      );
     },
-  }
+  };
 }

@@ -4,14 +4,14 @@ An upload acknowledges the PDF as soon as Postgres commits it. A reviewer can le
 
 ## Extraction and recovery
 
-| Event | What happens |
-| --- | --- |
-| A PDF arrives | The API locks the document when appending a version, assigns the next number, and commits the bytes with a queued status. Two concurrent uploads receive distinct consecutive numbers. |
-| Redis loses its data | Every five seconds the worker looks up eligible versions in Postgres and enqueues them again. A job identifies a version. The PDF, outcome and reviews live in Postgres. |
-| A worker starts a job | It claims a renewable 60-second lease in Postgres and records an attempt. A later version waits while an earlier version is queued or extracting. Other documents can make progress independently. |
-| An attempt completes | One transaction checks the lease, stores pages and fields, copies eligible reviews, records the model exchange, and marks the version extracted. A duplicate job sees the committed status. A worker whose lease expired loses permission to publish. |
-| A worker dies or a request fails | The reconciler detects expiration. Timeouts, rate limits and provider outages allow up to three attempts per cycle, with delays of at least 2 and 10 seconds. A terminal failure retains its reason and can be retried from the UI. |
-| A revised document arrives during review | Review writes and uploads lock the same document. A committed review is available to inherit. An upload that commits first makes a subsequent write on the old version return HTTP 409 with the current version. |
+| Event                                    | What happens                                                                                                                                                                                                                                          |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A PDF arrives                            | The API locks the document when appending a version, assigns the next number, and commits the bytes with a queued status. Two concurrent uploads receive distinct consecutive numbers.                                                                |
+| Redis loses its data                     | Every five seconds the worker looks up eligible versions in Postgres and enqueues them again. A job identifies a version. The PDF, outcome and reviews live in Postgres.                                                                              |
+| A worker starts a job                    | It claims a renewable 60-second lease in Postgres and records an attempt. A later version waits while an earlier version is queued or extracting. Other documents can make progress independently.                                                    |
+| An attempt completes                     | One transaction checks the lease, stores pages and fields, copies eligible reviews, records the model exchange, and marks the version extracted. A duplicate job sees the committed status. A worker whose lease expired loses permission to publish. |
+| A worker dies or a request fails         | The reconciler detects expiration. Timeouts, rate limits and provider outages allow up to three attempts per cycle, with delays of at least 2 and 10 seconds. A terminal failure retains its reason and can be retried from the UI.                   |
+| A revised document arrives during review | Review writes and uploads lock the same document. A committed review is available to inherit. An upload that commits first makes a subsequent write on the old version return HTTP 409 with the current version.                                      |
 
 ## Evidence and inheritance
 

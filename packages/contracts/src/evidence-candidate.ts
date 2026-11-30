@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod';
 
 export const evidenceCandidateSchema = z.object({
   fieldKey: z.string().min(1),
@@ -6,6 +6,6 @@ export const evidenceCandidateSchema = z.object({
   page: z.number().int().positive().nullable(),
   quote: z.string().nullable(),
   reason: z.string().nullable(),
-})
+});
 
-export type EvidenceCandidate = z.infer<typeof evidenceCandidateSchema>
+export type EvidenceCandidate = z.infer<typeof evidenceCandidateSchema>;

@@ -1,4 +1,4 @@
-import { extractionMessages } from '@lomi/contracts/extraction-messages'
+import { extractionMessages } from '@lomi/contracts/extraction-messages';
 
 export const en = {
   ...extractionMessages,
@@ -20,7 +20,7 @@ export const en = {
   missingFile: 'A PDF file is required.',
   invalidDocumentType: 'Choose invoice, lease, or market_report.',
   untitledDocument: 'Untitled document',
-}
+};
 
-export type ApiMessageKey = keyof typeof en
-export type ApiTranslate = (key: ApiMessageKey) => string
+export type ApiMessageKey = keyof typeof en;
+export type ApiTranslate = (key: ApiMessageKey) => string;

@@ -1,0 +1,14 @@
+node_modules/
+.turbo/
+dist/
+coverage/
+test-results/
+playwright-report/
+.ql-wt/
+.quantum-logs/
+pnpm-lock.yaml
+
+# Recorded payloads and applied migrations have byte-level checksums.
+fixtures/recordings/
+tests/fixtures/openai/
+packages/db/migrations/

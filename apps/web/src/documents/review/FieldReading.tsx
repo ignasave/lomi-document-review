@@ -1,15 +1,15 @@
-import type { ReviewField } from '@lomi/contracts/review-field'
-import { Check, CornerUpLeft, Link2, Quote } from 'lucide-react'
-import { Trans, useTranslation } from 'react-i18next'
-import { formatValue, reviewLabel } from '../presentation'
+import type { ReviewField } from '@lomi/contracts/review-field';
+import { Check, CornerUpLeft, Link2, Quote } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
+import { formatValue, reviewLabel } from '../presentation';
 
 function PreviousReading({
   previous,
 }: {
-  previous: NonNullable<ReviewField['previous']>
+  previous: NonNullable<ReviewField['previous']>;
 }) {
-  const { t } = useTranslation()
-  const { fieldType, value, review } = previous
+  const { t } = useTranslation();
+  const { fieldType, value, review } = previous;
   return (
     <div className="previous">
       <CornerUpLeft size={14} />
@@ -17,10 +17,13 @@ function PreviousReading({
       <b>{formatValue(fieldType, value)}</b>
       {review?.action === 'correct' ? (
         <>
-          {' '}·{' '}
+          {' '}
+          ·{' '}
           <Trans
             i18nKey="field.correctedTo"
-            components={{ amount: <b>{formatValue(fieldType, review.effectiveValue)}</b> }}
+            components={{
+              amount: <b>{formatValue(fieldType, review.effectiveValue)}</b>,
+            }}
           />
           {review.sourceReviewId && <> · {t('decisions.carried')}</>}
         </>
@@ -29,22 +32,31 @@ function PreviousReading({
       )}
       {review?.note && <> · {review.note}</>}
     </div>
-  )
+  );
 }
 
-export function FieldReading({ field, label }: { field: ReviewField; label: string }) {
-  const { t } = useTranslation()
-  const { fieldType, review, previous } = field
-  const inherited = Boolean(review?.sourceReviewId)
+export function FieldReading({
+  field,
+  label,
+}: {
+  field: ReviewField;
+  label: string;
+}) {
+  const { t } = useTranslation();
+  const { fieldType, review, previous } = field;
+  const inherited = Boolean(review?.sourceReviewId);
   return (
     <>
       <div className="field-grid">
         <div className="field-main">
           <div className="field-label">{label}</div>
-          <strong className="field-value">{formatValue(fieldType, field.effectiveValue)}</strong>
+          <strong className="field-value">
+            {formatValue(fieldType, field.effectiveValue)}
+          </strong>
           {review && (
             <span className={'decision' + (inherited ? ' carried' : '')}>
-              {inherited ? <Link2 size={12} /> : <Check size={12} />} {reviewLabel(review)}
+              {inherited ? <Link2 size={12} /> : <Check size={12} />}{' '}
+              {reviewLabel(review)}
             </span>
           )}
           {review?.action === 'correct' && (
@@ -54,23 +66,31 @@ export function FieldReading({ field, label }: { field: ReviewField; label: stri
             </details>
           )}
           {review?.note && (
-            <p className="review-note">{t('field.reviewerNote', { note: review.note })}</p>
+            <p className="review-note">
+              {t('field.reviewerNote', { note: review.note })}
+            </p>
           )}
         </div>
         <div className="evidence">
           <span className="evidence-caption">
             <Quote size={13} />
             {t('field.evidence')}
-            {field.page && <span className="page-no">{t('common.page', { page: field.page })}</span>}
+            {field.page && (
+              <span className="page-no">
+                {t('common.page', { page: field.page })}
+              </span>
+            )}
           </span>
           {field.quote ? (
             <blockquote>{field.quote}</blockquote>
           ) : (
-            <p className="gap-text">{field.gapReason || t('field.missingEvidence')}</p>
+            <p className="gap-text">
+              {field.gapReason || t('field.missingEvidence')}
+            </p>
           )}
         </div>
       </div>
       {!inherited && previous && <PreviousReading previous={previous} />}
     </>
-  )
+  );
 }

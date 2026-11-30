@@ -8,8 +8,8 @@ services:
     volumes:
       - ./tests/support/provider.mjs:/test/support/provider.mjs:ro
       - ./tests/evaluation/expected.json:/test/evaluation/expected.json:ro
-    command: ["node","/test/support/provider.mjs"]
-    ports: ["127.0.0.1::4010"]
+    command: ['node', '/test/support/provider.mjs']
+    ports: ['127.0.0.1::4010']
   worker:
     environment:
       OPENAI_API_KEY: isolated-test-key

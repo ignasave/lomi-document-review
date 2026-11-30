@@ -1,17 +1,40 @@
-import js from '@eslint/js'
-import tseslint from 'typescript-eslint'
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
 
 const apiAdapters = {
   group: [
-    'fastify', 'fastify-*', '@fastify/**', 'i18next', 'drizzle-orm', 'drizzle-orm/**', 'pg', '@lomi/db/**',
-    '**/infrastructure/**', '**/routes/**', '**/plugins/**', '**/schemas/**', '**/locales/**', '**/presenters/**',
-    '../app.ts', '../composition.ts', '../errors.ts', '../upload.ts',
+    'fastify',
+    'fastify-*',
+    '@fastify/**',
+    'i18next',
+    'drizzle-orm',
+    'drizzle-orm/**',
+    'pg',
+    '@lomi/db/**',
+    '**/infrastructure/**',
+    '**/routes/**',
+    '**/plugins/**',
+    '**/schemas/**',
+    '**/locales/**',
+    '**/presenters/**',
+    '../app.ts',
+    '../composition.ts',
+    '../errors.ts',
+    '../upload.ts',
   ],
   message: 'Keep HTTP, translation, and persistence in the outer layers.',
-}
+};
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/.turbo/**', 'test-results/**', '**/coverage/**'] },
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/.turbo/**',
+      'test-results/**',
+      '**/coverage/**',
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -30,9 +53,18 @@ export default tseslint.config(
   {
     files: ['apps/api/src/domain/**/*.ts'],
     rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [apiAdapters, { group: ['**/application/**'], message: 'Domain rules are independent of use cases.' }],
-      }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            apiAdapters,
+            {
+              group: ['**/application/**'],
+              message: 'Domain rules are independent of use cases.',
+            },
+          ],
+        },
+      ],
     },
   },
-)
+);

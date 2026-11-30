@@ -1,16 +1,19 @@
-import { and, eq, gt, lte, sql } from 'drizzle-orm'
-import { db, type DbTransaction } from '@lomi/db/client'
-import { documentVersions as versions, extractionAttempts as attempts } from '@lomi/db/schema'
-import type { AttemptLease } from '@lomi/contracts/attempt-lease'
-import { extractionMessages } from '@lomi/contracts/extraction-messages'
-import { ExtractionError, type ExtractionAudit } from './errors.ts'
+import { and, eq, gt, lte, sql } from 'drizzle-orm';
+import { db, type DbTransaction } from '@lomi/db/client';
+import {
+  documentVersions as versions,
+  extractionAttempts as attempts,
+} from '@lomi/db/schema';
+import type { AttemptLease } from '@lomi/contracts/attempt-lease';
+import { extractionMessages } from '@lomi/contracts/extraction-messages';
+import { ExtractionError, type ExtractionAudit } from './errors.ts';
 
-export const LEASE_MS = 60_000
-export const RENEW_MS = 15_000
-export const MAX_ATTEMPTS = 3
+export const LEASE_MS = 60_000;
+export const RENEW_MS = 15_000;
+export const MAX_ATTEMPTS = 3;
 
-const now = sql`clock_timestamp()`
-const leaseDeadline = sql`${now} + ${LEASE_MS}::integer * interval '1 millisecond'`
+const now = sql`clock_timestamp()`;
+const leaseDeadline = sql`${now} + ${LEASE_MS}::integer * interval '1 millisecond'`;
 
 // First extractions wait behind older versions. A manual historical retry also
 // waits for any later extraction that already owns the document.
@@ -20,7 +23,7 @@ const eligible = sql`
     SELECT FROM document_versions other WHERE other.document_id = ${versions.documentId}
       AND other.id <> ${versions.id} AND (other.status = 'extracting' OR
         (other.version_number < ${versions.versionNumber} AND other.status = 'queued'))
-  )`
+  )`;
 
 export function pendingJobs() {
   return db
@@ -33,7 +36,7 @@ export function pendingJobs() {
     .where(eligible)
     .orderBy(versions.nextAttemptAt, versions.createdAt)
     .limit(100)
-    .execute()
+    .execute();
 }
 
 export function claimAttempt(versionId: string): Promise<AttemptLease | null> {
@@ -41,14 +44,14 @@ export function claimAttempt(versionId: string): Promise<AttemptLease | null> {
     await tx.execute(sql`
       SELECT id FROM documents
       WHERE id = (SELECT document_id FROM document_versions WHERE id = ${versionId}) FOR UPDATE
-    `)
+    `);
     const [version] = await tx
       .select({ cycle: versions.cycle, attemptsUsed: versions.attemptsUsed })
       .from(versions)
       .where(and(eligible, eq(versions.id, versionId)))
-      .for('update')
-    if (!version) return null
-    const ordinal = version.attemptsUsed + 1
+      .for('update');
+    if (!version) return null;
+    const ordinal = version.attemptsUsed + 1;
     const [attempt] = await tx
       .insert(attempts)
       .values({
@@ -58,7 +61,7 @@ export function claimAttempt(versionId: string): Promise<AttemptLease | null> {
         status: 'running',
         leaseExpiresAt: leaseDeadline,
       })
-      .returning({ id: attempts.id, leaseExpiresAt: attempts.leaseExpiresAt })
+      .returning({ id: attempts.id, leaseExpiresAt: attempts.leaseExpiresAt });
 
     await tx
       .update(versions)
@@ -69,9 +72,13 @@ export function claimAttempt(versionId: string): Promise<AttemptLease | null> {
         errorCode: null,
         errorMessage: null,
       })
-      .where(eq(versions.id, versionId))
-    return { versionId, attemptId: attempt.id, leaseExpiresAt: attempt.leaseExpiresAt!.toISOString() }
-  })
+      .where(eq(versions.id, versionId));
+    return {
+      versionId,
+      attemptId: attempt.id,
+      leaseExpiresAt: attempt.leaseExpiresAt!.toISOString(),
+    };
+  });
 }
 
 // All writes by a running worker must still belong to this version and lease.
@@ -83,7 +90,7 @@ function currentLease(lease: AttemptLease) {
     eq(versions.status, 'extracting'),
     eq(attempts.status, 'running'),
     gt(attempts.leaseExpiresAt, now),
-  )
+  );
 }
 
 export async function renewLease(lease: AttemptLease) {
@@ -91,8 +98,8 @@ export async function renewLease(lease: AttemptLease) {
     .update(attempts)
     .set({ leaseExpiresAt: leaseDeadline })
     .from(versions)
-    .where(currentLease(lease))
-  return result.rowCount === 1
+    .where(currentLease(lease));
+  return result.rowCount === 1;
 }
 
 export async function lockCurrent(tx: DbTransaction, lease: AttemptLease) {
@@ -104,12 +111,12 @@ export async function lockCurrent(tx: DbTransaction, lease: AttemptLease) {
     })
     .from(versions)
     .innerJoin(attempts, currentLease(lease))
-    .for('update', { of: [versions, attempts] })
-  return row
+    .for('update', { of: [versions, attempts] });
+  return row;
 }
 
 function retryDelay(ordinal: number, retryAfterMs: number) {
-  return Math.max(ordinal === 1 ? 2_000 : 10_000, retryAfterMs)
+  return Math.max(ordinal === 1 ? 2_000 : 10_000, retryAfterMs);
 }
 
 async function releaseAfterFailure(
@@ -127,7 +134,7 @@ async function releaseAfterFailure(
       errorMessage: message,
       nextAttemptAt: sql`${now} + ${delay ?? 0}::double precision * interval '1 millisecond'`,
     })
-    .where(eq(versions.id, versionId))
+    .where(eq(versions.id, versionId));
 }
 
 export async function reconcileExpired() {
@@ -149,9 +156,9 @@ export async function reconcileExpired() {
       )
       .orderBy(attempts.leaseExpiresAt)
       .limit(100)
-      .for('update', { of: [versions, attempts], skipLocked: true })
+      .for('update', { of: [versions, attempts], skipLocked: true });
     for (const version of expired) {
-      const message = extractionMessages.attemptExpired
+      const message = extractionMessages.attemptExpired;
       await tx
         .update(attempts)
         .set({
@@ -160,26 +167,35 @@ export async function reconcileExpired() {
           errorCode: 'ATTEMPT_EXPIRED',
           errorMessage: message,
         })
-        .where(eq(attempts.id, version.attemptId))
+        .where(eq(attempts.id, version.attemptId));
       await releaseAfterFailure(
         tx,
         version.versionId,
         'ATTEMPT_EXPIRED',
         message,
-        version.attemptsUsed < MAX_ATTEMPTS ? retryDelay(version.attemptsUsed, 0) : null,
-      )
+        version.attemptsUsed < MAX_ATTEMPTS
+          ? retryDelay(version.attemptsUsed, 0)
+          : null,
+      );
     }
-  })
+  });
 }
 
-export async function recordRequest(lease: AttemptLease, model: string, request: unknown) {
+export async function recordRequest(
+  lease: AttemptLease,
+  model: string,
+  request: unknown,
+) {
   const result = await db
     .update(attempts)
     .set({ prompt: request, model })
     .from(versions)
-    .where(currentLease(lease))
+    .where(currentLease(lease));
   if (result.rowCount !== 1)
-    throw new ExtractionError('ATTEMPT_EXPIRED', extractionMessages.attemptSuperseded)
+    throw new ExtractionError(
+      'ATTEMPT_EXPIRED',
+      extractionMessages.attemptSuperseded,
+    );
 }
 
 export async function finishAudit(
@@ -195,7 +211,10 @@ export async function finishAudit(
       model: audit?.model,
       prompt: audit?.request,
       // A provider exchange with an explicit JSON null is distinct from a missing audit.
-      rawResponse: audit?.response === null ? sql`'null'::jsonb` : (audit?.response ?? null),
+      rawResponse:
+        audit?.response === null
+          ? sql`'null'::jsonb`
+          : (audit?.response ?? null),
       inputTokens: audit?.usage?.input_tokens ?? null,
       outputTokens: audit?.usage?.output_tokens ?? null,
       durationMs: audit?.durationMs ?? null,
@@ -209,22 +228,31 @@ export async function finishAudit(
         eq(attempts.status, 'running'),
         gt(attempts.leaseExpiresAt, now),
       ),
-    )
+    );
   // Roll back the enclosing transaction (including earlier INSERTs) if the lease expired during publication.
   if (result.rowCount !== 1)
-    throw new ExtractionError('ATTEMPT_EXPIRED', extractionMessages.attemptSuperseded)
+    throw new ExtractionError(
+      'ATTEMPT_EXPIRED',
+      extractionMessages.attemptSuperseded,
+    );
 }
 
 export function completeFailure(lease: AttemptLease, err: ExtractionError) {
   return db.transaction(async (tx) => {
-    const version = await lockCurrent(tx, lease)
-    if (!version) return false
+    const version = await lockCurrent(tx, lease);
+    if (!version) return false;
     const delay =
       err.transient && version.attemptsUsed < MAX_ATTEMPTS
         ? retryDelay(version.attemptsUsed, err.retryAfterMs)
-        : null
-    await releaseAfterFailure(tx, lease.versionId, err.code, err.message, delay)
-    await finishAudit(tx, lease, err, err.audit)
-    return true
-  })
+        : null;
+    await releaseAfterFailure(
+      tx,
+      lease.versionId,
+      err.code,
+      err.message,
+      delay,
+    );
+    await finishAudit(tx, lease, err, err.audit);
+    return true;
+  });
 }

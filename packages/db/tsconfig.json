@@ -1,9 +1,5 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {},
-  "include": [
-    "drizzle.config.ts",
-    "src",
-    "test"
-  ]
+  "include": ["drizzle.config.ts", "src", "test"]
 }

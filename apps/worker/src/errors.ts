@@ -1,9 +1,9 @@
 export interface ExtractionAudit {
-  request: unknown
-  response: unknown
-  model: string
-  usage: { input_tokens?: number; output_tokens?: number } | null
-  durationMs: number
+  request: unknown;
+  response: unknown;
+  model: string;
+  usage: { input_tokens?: number; output_tokens?: number } | null;
+  durationMs: number;
 }
 
 export class ExtractionError extends Error {
@@ -14,6 +14,6 @@ export class ExtractionError extends Error {
     readonly retryAfterMs = 0,
     readonly audit?: ExtractionAudit,
   ) {
-    super(message)
+    super(message);
   }
 }

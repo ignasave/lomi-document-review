@@ -11,11 +11,11 @@ jobs:
           POSTGRES_USER: lomi
           POSTGRES_PASSWORD: lomi
           POSTGRES_DB: lomi_test
-        ports: ["5432:5432"]
+        ports: ['5432:5432']
         options: --health-cmd "pg_isready -U lomi" --health-interval 2s --health-timeout 3s --health-retries 30
       redis:
         image: redis:7-alpine
-        ports: ["6379:6379"]
+        ports: ['6379:6379']
     env:
       TEST_DATABASE_URL: postgres://lomi:lomi@127.0.0.1:5432/lomi_test
       DATABASE_URL: postgres://lomi:lomi@127.0.0.1:5432/lomi_test
@@ -30,6 +30,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       - name: Load compiled backend modules with Node

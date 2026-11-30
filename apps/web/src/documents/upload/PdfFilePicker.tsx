@@ -1,27 +1,27 @@
-import { FileUp } from 'lucide-react'
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { FileUp } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface PdfFilePickerProps {
-  file: File | null
-  onChange: (file: File | null) => void
+  file: File | null;
+  onChange: (file: File | null) => void;
 }
 
 export function PdfFilePicker({ file, onChange }: PdfFilePickerProps) {
-  const { t } = useTranslation()
-  const [dragging, setDragging] = useState(false)
+  const { t } = useTranslation();
+  const [dragging, setDragging] = useState(false);
   return (
     <label
       className={'dropzone' + (dragging ? ' dragging' : '')}
       onDragOver={(e) => {
-        e.preventDefault()
-        setDragging(true)
+        e.preventDefault();
+        setDragging(true);
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => {
-        e.preventDefault()
-        setDragging(false)
-        onChange(e.dataTransfer.files.item(0))
+        e.preventDefault();
+        setDragging(false);
+        onChange(e.dataTransfer.files.item(0));
       }}
     >
       <FileUp size={25} />
@@ -34,5 +34,5 @@ export function PdfFilePicker({ file, onChange }: PdfFilePickerProps) {
         onChange={(e) => onChange(e.target.files?.item(0) ?? null)}
       />
     </label>
-  )
+  );
 }

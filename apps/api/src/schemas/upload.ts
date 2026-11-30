@@ -1,12 +1,14 @@
-import type { SwaggerTransform } from '@fastify/swagger'
-import { jsonSchemaTransform } from 'fastify-type-provider-zod'
-import { documentTypeValues } from '@lomi/contracts/document-type'
+import type { SwaggerTransform } from '@fastify/swagger';
+import { jsonSchemaTransform } from 'fastify-type-provider-zod';
+import { documentTypeValues } from '@lomi/contracts/document-type';
 
 // Multipart bodies are validated while streaming. Describe their wire format for Swagger.
-export function uploadSchemaTransform(upload: 'document' | 'version'): SwaggerTransform {
+export function uploadSchemaTransform(
+  upload: 'document' | 'version',
+): SwaggerTransform {
   return (args) => {
-    const { schema, url } = jsonSchemaTransform(args)
-    const file = { type: 'string', format: 'binary' }
+    const { schema, url } = jsonSchemaTransform(args);
+    const file = { type: 'string', format: 'binary' };
     const body =
       upload === 'document'
         ? {
@@ -18,7 +20,7 @@ export function uploadSchemaTransform(upload: 'document' | 'version'): SwaggerTr
               title: { type: 'string' },
             },
           }
-        : { type: 'object', required: ['file'], properties: { file } }
-    return { schema: { ...schema, body }, url }
-  }
+        : { type: 'object', required: ['file'], properties: { file } };
+    return { schema: { ...schema, body }, url };
+  };
 }

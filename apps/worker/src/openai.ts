@@ -1,52 +1,69 @@
-import OpenAI from 'openai'
-import { zodTextFormat } from 'openai/helpers/zod'
-import { z } from 'zod'
-import type { DocumentType } from '@lomi/contracts/document-type'
-import { extractionMessages } from '@lomi/contracts/extraction-messages'
-import { parseDollars } from '@lomi/contracts/money'
-import { evidenceCandidateSchema, type EvidenceCandidate } from '@lomi/contracts/evidence-candidate'
-import { catalog } from './catalog.ts'
-import { ExtractionError, type ExtractionAudit } from './errors.ts'
+import OpenAI from 'openai';
+import { zodTextFormat } from 'openai/helpers/zod';
+import { z } from 'zod';
+import type { DocumentType } from '@lomi/contracts/document-type';
+import { extractionMessages } from '@lomi/contracts/extraction-messages';
+import { parseDollars } from '@lomi/contracts/money';
+import {
+  evidenceCandidateSchema,
+  type EvidenceCandidate,
+} from '@lomi/contracts/evidence-candidate';
+import { catalog } from './catalog.ts';
+import { ExtractionError, type ExtractionAudit } from './errors.ts';
 
-export const MODEL = 'gpt-5.4-mini-2026-03-17'
-export const PROMPT_VERSION = 'document-fields-v2'
-export const promptVersionSchema = z.enum(['document-fields-v1', PROMPT_VERSION])
-type PromptVersion = z.infer<typeof promptVersionSchema>
+export const MODEL = 'gpt-5.4-mini-2026-03-17';
+export const PROMPT_VERSION = 'document-fields-v2';
+export const promptVersionSchema = z.enum([
+  'document-fields-v1',
+  PROMPT_VERSION,
+]);
+type PromptVersion = z.infer<typeof promptVersionSchema>;
 
-const tokenCount = z.int().nonnegative()
+const tokenCount = z.int().nonnegative();
 const usageEnvelope = z.object({
   usage: z
-    .object({ input_tokens: tokenCount.optional(), output_tokens: tokenCount.optional() })
-    .refine((usage) => usage.input_tokens !== undefined || usage.output_tokens !== undefined),
-})
+    .object({
+      input_tokens: tokenCount.optional(),
+      output_tokens: tokenCount.optional(),
+    })
+    .refine(
+      (usage) =>
+        usage.input_tokens !== undefined || usage.output_tokens !== undefined,
+    ),
+});
 
-function extractionSchema(type: DocumentType, version: PromptVersion = PROMPT_VERSION) {
-  const definitions = catalog[type]
-  const textKeys: string[] = []
-  const numericKeys: string[] = []
+function extractionSchema(
+  type: DocumentType,
+  version: PromptVersion = PROMPT_VERSION,
+) {
+  const definitions = catalog[type];
+  const textKeys: string[] = [];
+  const numericKeys: string[] = [];
   for (const { field, type: kind } of definitions) {
     const asText =
-      kind === 'string' || kind === 'date' || (kind === 'money' && version === PROMPT_VERSION)
-    if (asText) textKeys.push(field)
-    else numericKeys.push(field)
+      kind === 'string' ||
+      kind === 'date' ||
+      (kind === 'money' && version === PROMPT_VERSION);
+    if (asText) textKeys.push(field);
+    else numericKeys.push(field);
   }
   const text = evidenceCandidateSchema.extend({
     fieldKey: z.enum(textKeys),
     value: z.string().nullable(),
-  })
-  if (!numericKeys.length) return z.object({ fields: z.array(text) })
+  });
+  if (!numericKeys.length) return z.object({ fields: z.array(text) });
   const numeric = evidenceCandidateSchema.extend({
     fieldKey: z.enum(numericKeys),
     value: z.number().nullable(),
-  })
-  return z.object({ fields: z.array(z.union([text, numeric])) })
+  });
+  return z.object({ fields: z.array(z.union([text, numeric])) });
 }
 
 function normalizeMoney(field: EvidenceCandidate): EvidenceCandidate {
-  if (typeof field.value !== 'string') return field
-  const cents = parseDollars(field.value)
+  if (typeof field.value !== 'string') return field;
+  const cents = parseDollars(field.value);
   // Preserve invalid proposals so evidence validation can distinguish them from reported absences.
-  return typeof cents === 'number' ? { ...field, value: cents } : field
+  return typeof cents === 'number' ? { ...field, value: cents } : field;
 }
 
 export function parseRecordedResponse(
@@ -71,25 +88,37 @@ export function parseRecordedResponse(
         }),
       ),
     })
-    .safeParse(raw)
+    .safeParse(raw);
   if (!envelope.success)
-    throw new ExtractionError('MODEL_INCOMPLETE', extractionMessages.modelIncomplete)
+    throw new ExtractionError(
+      'MODEL_INCOMPLETE',
+      extractionMessages.modelIncomplete,
+    );
   const parts = envelope.data.output
     .filter((item) => item.type === 'message')
-    .flatMap((item) => item.content ?? [])
+    .flatMap((item) => item.content ?? []);
   if (parts.some((part) => part.type === 'refusal'))
-    throw new ExtractionError('MODEL_REFUSED', extractionMessages.modelRefused)
+    throw new ExtractionError('MODEL_REFUSED', extractionMessages.modelRefused);
   const text = parts
     .filter((part) => part.type === 'output_text')
     .map((part) => part.text ?? '')
-    .join('')
+    .join('');
   try {
-    const fields = extractionSchema(type, version).parse(JSON.parse(text)).fields
-    if (version === 'document-fields-v1') return fields
-    const moneyKeys = new Set(catalog[type].filter((f) => f.type === 'money').map((f) => f.field))
-    return fields.map((f) => (moneyKeys.has(f.fieldKey) ? normalizeMoney(f) : f))
+    const fields = extractionSchema(type, version).parse(
+      JSON.parse(text),
+    ).fields;
+    if (version === 'document-fields-v1') return fields;
+    const moneyKeys = new Set(
+      catalog[type].filter((f) => f.type === 'money').map((f) => f.field),
+    );
+    return fields.map((f) =>
+      moneyKeys.has(f.fieldKey) ? normalizeMoney(f) : f,
+    );
   } catch {
-    throw new ExtractionError('MODEL_OUTPUT_INVALID', extractionMessages.modelOutputInvalid)
+    throw new ExtractionError(
+      'MODEL_OUTPUT_INVALID',
+      extractionMessages.modelOutputInvalid,
+    );
   }
 }
 
@@ -111,18 +140,20 @@ function buildRequest(type: DocumentType, pages: string[]) {
       pages: pages.map((text, i) => ({ page: i + 1, text })),
     }),
     text: { format: zodTextFormat(extractionSchema(type), 'document_fields') },
-  }
+  };
 }
 type Settings = {
-  apiKey?: string
-  baseURL?: string
-  fetch?: typeof fetch
-  onRequest?: (request: unknown) => Promise<void>
-}
+  apiKey?: string;
+  baseURL?: string;
+  fetch?: typeof fetch;
+  onRequest?: (request: unknown) => Promise<void>;
+};
 
 // Capture and live scoring must reach the same provider whose model is named in their reports.
 export function extractWithOfficialOpenAI(type: DocumentType, pages: string[]) {
-  return extractWithOpenAI(type, pages, { baseURL: 'https://api.openai.com/v1' })
+  return extractWithOpenAI(type, pages, {
+    baseURL: 'https://api.openai.com/v1',
+  });
 }
 
 export async function extractWithOpenAI(
@@ -130,19 +161,19 @@ export async function extractWithOpenAI(
   pages: string[],
   options: Settings = {},
 ): Promise<ExtractionAudit & { fields: EvidenceCandidate[] }> {
-  const request = buildRequest(type, pages)
-  const started = Date.now()
-  const apiKey = options.apiKey ?? process.env.OPENAI_API_KEY
-  if (options.onRequest) await options.onRequest(request)
-  let raw: unknown = null
-  let usage: ExtractionAudit['usage'] = null
+  const request = buildRequest(type, pages);
+  const started = Date.now();
+  const apiKey = options.apiKey ?? process.env.OPENAI_API_KEY;
+  if (options.onRequest) await options.onRequest(request);
+  let raw: unknown = null;
+  let usage: ExtractionAudit['usage'] = null;
   const audit = (): ExtractionAudit => ({
     request,
     response: raw,
     model: MODEL,
     usage,
     durationMs: Date.now() - started,
-  })
+  });
   if (!apiKey?.trim())
     throw new ExtractionError(
       'PROVIDER_NOT_CONFIGURED',
@@ -150,50 +181,60 @@ export async function extractWithOpenAI(
       false,
       0,
       audit(),
-    )
+    );
   const client = new OpenAI({
     apiKey,
     baseURL: options.baseURL ?? process.env.OPENAI_BASE_URL,
     timeout: 45_000,
     maxRetries: 0,
     fetch: async (input, init) => {
-      const result = await (options.fetch ?? fetch)(input, init)
-      const text = (await result.clone().text()).replaceAll(apiKey, '[redacted]')
+      const result = await (options.fetch ?? fetch)(input, init);
+      const text = (await result.clone().text()).replaceAll(
+        apiKey,
+        '[redacted]',
+      );
       try {
-        raw = JSON.parse(text)
+        raw = JSON.parse(text);
         // Structured parsing may fail even when the provider reports billable tokens.
-        const parsed = usageEnvelope.safeParse(raw)
-        if (parsed.success) usage = parsed.data.usage
+        const parsed = usageEnvelope.safeParse(raw);
+        if (parsed.success) usage = parsed.data.usage;
       } catch {
-        raw = text
+        raw = text;
       }
-      return result
+      return result;
     },
-  })
+  });
   try {
-    const response = await client.responses.parse(request)
-    const fields = parseRecordedResponse(type, raw)
+    const response = await client.responses.parse(request);
+    const fields = parseRecordedResponse(type, raw);
     if (!response.output_parsed)
-      throw new ExtractionError('MODEL_OUTPUT_INVALID', extractionMessages.modelOutputMissing)
-    return { ...audit(), fields }
+      throw new ExtractionError(
+        'MODEL_OUTPUT_INVALID',
+        extractionMessages.modelOutputMissing,
+      );
+    return { ...audit(), fields };
   } catch (err) {
     if (err instanceof ExtractionError)
-      throw new ExtractionError(err.code, err.message, false, 0, audit())
+      throw new ExtractionError(err.code, err.message, false, 0, audit());
     if (err instanceof OpenAI.APIError) {
-      const status = err.status
-      const transient = status === undefined || status === 408 || status === 429 || status >= 500
-      const header = err.headers?.get('retry-after')
+      const status = err.status;
+      const transient =
+        status === undefined ||
+        status === 408 ||
+        status === 429 ||
+        status >= 500;
+      const header = err.headers?.get('retry-after');
       const delay =
         header && /^\d+(\.\d+)?$/.test(header)
           ? Number(header) * 1000
-          : Date.parse(header ?? '') - Date.now()
+          : Date.parse(header ?? '') - Date.now();
       throw new ExtractionError(
         status ? `PROVIDER_HTTP_${status}` : 'PROVIDER_CONNECTION',
         extractionMessages.providerUnavailable,
         transient,
         Number.isFinite(delay) ? Math.max(0, delay) : 0,
         audit(),
-      )
+      );
     }
     throw new ExtractionError(
       'MODEL_OUTPUT_INVALID',
@@ -201,6 +242,6 @@ export async function extractWithOpenAI(
       false,
       0,
       audit(),
-    )
+    );
   }
 }

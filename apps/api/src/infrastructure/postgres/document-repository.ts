@@ -1,13 +1,18 @@
-import { and, eq, sql } from 'drizzle-orm'
-import type { DbTransaction } from '@lomi/db/client'
-import { documents, documentVersions } from '@lomi/db/schema'
-import type { DocumentRepository } from '../../application/documents.ts'
+import { and, eq, sql } from 'drizzle-orm';
+import type { DbTransaction } from '@lomi/db/client';
+import { documents, documentVersions } from '@lomi/db/schema';
+import type { DocumentRepository } from '../../application/documents.ts';
 
-export function createDocumentRepository(tx: DbTransaction): DocumentRepository {
+export function createDocumentRepository(
+  tx: DbTransaction,
+): DocumentRepository {
   return {
     async insertDocument(type, title) {
-      const [row] = await tx.insert(documents).values({ type, title }).returning({ id: documents.id })
-      return row.id
+      const [row] = await tx
+        .insert(documents)
+        .values({ type, title })
+        .returning({ id: documents.id });
+      return row.id;
     },
 
     async lockDocument(documentId) {
@@ -15,8 +20,8 @@ export function createDocumentRepository(tx: DbTransaction): DocumentRepository 
         .select({ id: documents.id })
         .from(documents)
         .where(eq(documents.id, documentId))
-        .for('update')
-      return row !== undefined
+        .for('update');
+      return row !== undefined;
     },
 
     async insertNextVersion(documentId, file) {
@@ -28,8 +33,8 @@ export function createDocumentRepository(tx: DbTransaction): DocumentRepository 
           versionNumber: sql`(select coalesce(max(${documentVersions.versionNumber}), 0) + 1
             from ${documentVersions} where ${documentVersions.documentId} = ${documentId})`,
         })
-        .returning({ number: documentVersions.versionNumber })
-      return row.number
+        .returning({ number: documentVersions.versionNumber });
+      return row.number;
     },
 
     async lockVersion(documentId, version) {
@@ -37,10 +42,13 @@ export function createDocumentRepository(tx: DbTransaction): DocumentRepository 
         .select({ id: documentVersions.id, status: documentVersions.status })
         .from(documentVersions)
         .where(
-          and(eq(documentVersions.documentId, documentId), eq(documentVersions.versionNumber, version)),
+          and(
+            eq(documentVersions.documentId, documentId),
+            eq(documentVersions.versionNumber, version),
+          ),
         )
-        .for('update')
-      return row
+        .for('update');
+      return row;
     },
 
     async requeueVersion(versionId) {
@@ -55,7 +63,7 @@ export function createDocumentRepository(tx: DbTransaction): DocumentRepository 
           errorMessage: null,
           nextAttemptAt: sql`now()`,
         })
-        .where(eq(documentVersions.id, versionId))
+        .where(eq(documentVersions.id, versionId));
     },
-  }
+  };
 }
