@@ -177,6 +177,23 @@ describe.skipIf(!testUrl)('durable extraction with Postgres', () => {
       },
     ]);
   });
+  it('exposes a provider delay over five minutes as a retryable failure', async () => {
+    const id = await version(await addDocument(), 1);
+    const lease = (await attempts.claimAttempt(id))!;
+    await attempts.completeFailure(
+      lease,
+      new ExtractionError('PROVIDER_HTTP_429', 'Rate limited', true, 300_001),
+    );
+    const { rows } = await db.pool.query(
+      'SELECT status, error_code FROM document_versions WHERE id=$1',
+      [id],
+    );
+    expect(rows[0]).toEqual({
+      status: 'failed',
+      error_code: 'PROVIDER_HTTP_429',
+    });
+    expect(await attempts.claimAttempt(id)).toBeNull();
+  });
   it('exhausts three attempts and respects the greater of local and upstream delay', async () => {
     const id = await version(await addDocument(), 1);
     for (const ordinal of [1, 2, 3]) {

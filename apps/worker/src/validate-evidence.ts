@@ -17,16 +17,21 @@ const monthName = new Intl.DateTimeFormat('en', {
 function includesDate(quote: string, value: string) {
   const date = parseCalendarDate(value);
   if (!date) return false;
-  if (quote.includes(value)) return true;
+  if (new RegExp(`\\b${value}\\b`).test(quote)) return true;
   const month = monthName.format(date);
   const m = date.getUTCMonth() + 1;
   const d = date.getUTCDate();
   const y = date.getUTCFullYear();
+  const shortMonth = m === 9 ? 'Sept?' : month.slice(0, 3);
+  const namedMonth = `(?:${month}|${shortMonth}\\.?)`;
+  const day = `0?${d}(?:st|nd|rd|th)?`;
   return (
     new RegExp(
-      `\\b(?:${month}|${month.slice(0, 3)}\\.?)\\s+0?${d}(?:st|nd|rd|th)?[,]?\\s+${y}\\b`,
+      `\\b(?:${namedMonth}\\s+${day}|${day}\\s+${namedMonth}),?\\s+${y}\\b`,
       'i',
-    ).test(quote) || new RegExp(`\\b0?${m}/0?${d}/${y}\\b`).test(quote)
+    ).test(quote) ||
+    new RegExp(`\\b0?${m}/0?${d}/${y}\\b`).test(quote) ||
+    (d > 12 && new RegExp(`\\b${d}/0?${m}/${y}\\b`).test(quote))
   );
 }
 

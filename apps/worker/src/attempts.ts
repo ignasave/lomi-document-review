@@ -11,6 +11,7 @@ import { ExtractionError, type ExtractionAudit } from './errors.ts';
 export const LEASE_MS = 60_000;
 export const RENEW_MS = 15_000;
 export const MAX_ATTEMPTS = 3;
+const MAX_AUTOMATIC_RETRY_DELAY_MS = 5 * 60_000;
 
 const now = sql`clock_timestamp()`;
 const leaseDeadline = sql`${now} + ${LEASE_MS}::integer * interval '1 millisecond'`;
@@ -116,6 +117,7 @@ export async function lockCurrent(tx: DbTransaction, lease: AttemptLease) {
 }
 
 function retryDelay(ordinal: number, retryAfterMs: number) {
+  if (retryAfterMs > MAX_AUTOMATIC_RETRY_DELAY_MS) return null;
   return Math.max(ordinal === 1 ? 2_000 : 10_000, retryAfterMs);
 }
 

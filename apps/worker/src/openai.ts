@@ -232,7 +232,7 @@ export async function extractWithOpenAI(
         status ? `PROVIDER_HTTP_${status}` : 'PROVIDER_CONNECTION',
         extractionMessages.providerUnavailable,
         transient,
-        Number.isFinite(delay) ? Math.max(0, delay) : 0,
+        Number.isNaN(delay) ? 0 : Math.max(0, delay),
         audit(),
       );
     }
