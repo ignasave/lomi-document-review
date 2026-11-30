@@ -11,7 +11,7 @@ An upload acknowledges the PDF as soon as Postgres commits it. A reviewer can le
 | A worker starts a job                    | It claims a renewable 60-second lease in Postgres and records an attempt. A later version waits while an earlier version is queued or extracting. Other documents can make progress independently.                                                    |
 | An attempt completes                     | One transaction checks the lease, stores pages and fields, copies eligible reviews, records the model exchange, and marks the version extracted. A duplicate job sees the committed status. A worker whose lease expired loses permission to publish. |
 | A worker dies or a request fails         | The reconciler detects expiration. Timeouts, rate limits and provider outages allow up to three attempts per cycle, with delays of at least 2 and 10 seconds. A terminal failure retains its reason and can be retried from the UI.                   |
-| A revised document arrives during review | Review writes and uploads lock the same document. A committed review is available to inherit. An upload that commits first makes a subsequent write on the old version return HTTP 409 with the current version.                                      |
+| A revised document arrives during review | Uploads, retries and review writes lock the document. Queued or extracting successors pause earlier reviews. A successful successor supersedes its predecessor. When all newer versions have failed, the latest extracted version is editable again.  |
 
 ## Evidence and inheritance
 
@@ -19,7 +19,11 @@ The worker parses each PDF into an ordered array of page texts. OpenAI receives 
 
 A proposed quote must occur on the specified page of this version. Numeric and date values must be supported by that quote. A missing field, a duplicate candidate or an unsupported value becomes a reviewable gap. The original PDF, pages, model values and review annotations remain associated with their own version.
 
-To carry a decision into the next version, the worker pairs the same field key, verifies both citations, and compares the passages after normalizing whitespace. Page position and surrounding layout may change. A different passage sends the field back for review with the previous reading available for comparison. A gap has no verified passage and needs a new decision. This conservative match can require another review if the model picks a different span of otherwise unchanged text.
+Publication records the number of the latest earlier successful version in the same transaction as its extraction. A failed upload contributes no values. An intervening successful version with a pending field breaks that field’s chain of reviews. Retrying an older version later cannot replace a published comparison.
+
+The worker pairs fields by key and compares their raw extracted values. Each quote must appear verbatim on its own cited page. Matching passages may move pages or differ in whitespace. For a narrower citation, the new cited page must still contain the reviewed passage and identify the cited span unambiguously. For inherited decisions, the original human-reviewed evidence remains the anchor. A changed value in an identical passage and a gap both require a new decision.
+
+Date evidence supports ISO dates, English month names in either order, and slash dates. Ambiguous slash dates follow the existing month/day convention. Day/month is also recognized when the first number exceeds 12. A provider delay longer than five minutes leaves the version visibly failed and available for manual retry.
 
 A correction stores a typed replacement alongside the original value. Inheritance copies the effective decision and optional note with a reference to the source review. Progress places each field in one category. A confirmed gap counts as approved and a carried correction counts as carried over.
 

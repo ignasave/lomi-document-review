@@ -43,11 +43,22 @@ The three initial documents use recorded responses from OpenAI’s `gpt-5.4-mini
 | `apps/worker`                       | BullMQ, PDF parsing with unpdf, structured extraction through OpenAI, citation validation and review inheritance.                                               |
 | `packages/db`, `packages/contracts` | Drizzle's PostgreSQL schema and connection pool, SQL migrations, and shared Zod schemas.                                                                        |
 
-A document groups immutable PDF versions. A version owns its pages, extraction attempts and one value per expected field. A review stores the human decision separately from the original extraction and links to its source when inherited. Progress counts each field once. The UI polls while extraction is active because the result arrives asynchronously. Submitting a review from an older tab returns a conflict so a correction cannot land on the wrong version.
+The API and worker run independently so provider latency never blocks an upload. They share contracts for field types and responses. The browser polls only while extraction is active. A reviewer can close the tab and come back to the saved result.
 
-The upload commits the file and queued version together in Postgres, then returns HTTP 202. Redis coordinates jobs. At startup and every five seconds the worker reconciles outstanding work against Postgres. A renewable lease and conditional transaction protect publication from stale workers. Versions of a document are processed in order. Transient failures get a bounded retry budget, and a failed version can be retried from the UI. Model requests and responses are recorded on the extraction attempt.
+## Schema and design decisions
 
-The worker verifies quotes against the exact text of the cited page before storing a field. For comparable field types it also checks that the quoted passage supports the proposed value. Missing or invalid evidence produces a gap with a reason. To inherit a review, it compares verified quotes for the same field across consecutive versions, trimming and collapsing whitespace. Moving a passage does not invalidate the review. A changed passage or an unconfirmed field needs human attention.
+| Decision the brief leaves open          | Choice and reason                                                                                                                                                                                                                                                                                  |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How to represent a revision             | Each document owns numbered versions with immutable PDF bytes and saved page text. Each successful version records which earlier extraction it compared against. Retrying an older failed upload later preserves the comparison the reviewer originally saw.                                       |
+| How to record a correction              | Each version has one extracted value per field key. A review annotates that row with the decision, replacement and optional note. The original value and quote remain available. A carried review links to the original human decision.                                                            |
+| What survives a restart                 | Postgres commits the PDF and queued version together before the API returns HTTP 202. It also owns attempts, leases, model exchanges, results and reviews. Redis dispatches jobs. Every five seconds the worker finds eligible work in Postgres, and only the holder of a valid lease may publish. |
+| What happens during overlapping uploads | The API accepts both uploads. The worker processes versions of the same document in order. A newer queued or extracting upload pauses reviews on its predecessor. If all newer uploads fail, the most recent extracted version becomes editable again.                                             |
+
+### When a review carries forward
+
+The baseline is the latest earlier **successfully extracted** version at publication. For each field, the worker checks the raw extracted value and verifies each quote against its own version’s page text. An approval or correction can carry when the value and reviewed passage still match, even if the passage moved or whitespace changed. A shorter citation can qualify when it uniquely identifies the same reviewed passage on the new cited page. A changed value, changed evidence, ambiguous match or gap needs a fresh decision. The UI shows the comparison value, decision and available source quote.
+
+For example, if v1 was reviewed, v2 failed to parse, and v3 is the revised sample invoice, v3 compares against v1. The due date and total need review. If one passage contains both the issue date and due date, switching between those two values also needs review even though the passage is identical.
 
 ## Language support
 
@@ -91,8 +102,8 @@ Run `pnpm eval:replay` to score the four saved OpenAI responses offline. On Nove
 
 To regenerate the recordings, run `pnpm capture` with the project key configured in the root `.env`. Three v1 responses go into the seed set and the revised invoice response goes under test fixtures. CI runs replay on every push and pull request.
 
-## Scope and scaling
+## What I cut and what I’d do next
 
-This exercise covers text PDFs, one reviewer and local deployment. OCR, collaborative editing and historical amendments are outside its scope. At 10,000 documents, paginate the list, move PDF bytes into durable object storage with immutable version references, and bound worker concurrency by provider limits. Track queue lag and compare live evaluation results before changing the prompt or model. [Design and failure handling](docs/design.md)
+I scoped this to text PDFs, one reviewer and a local deployment. Scanned pages surface as extraction failures. Adding OCR would require validating quotes against the OCR text for that exact page. Next I’d add page-level quote highlighting and expand the evaluation set with real layouts and ambiguous dates before changing the prompt. A multi-user release also needs authenticated reviewer identities and an edit history.
 
-Lomi's submission portal accepts the repository and a public Gist with one exported agent log per session. A walkthrough video and a hosted instance are optional. [Submission instructions](https://github.com/Lomi-Labs/take-home-assignment#submitting)
+At 10,000 documents I’d paginate the library, move PDF bytes into object storage with immutable version references, and bound worker concurrency by provider limits. Queue lag, provider throttling and extraction accuracy would guide that rollout. [Design and failure handling](docs/design.md)

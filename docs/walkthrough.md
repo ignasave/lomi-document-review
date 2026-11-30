@@ -1,0 +1,14 @@
+# Four-minute submission video
+
+Start with a seeded invoice on v1 and the revised PDF ready to select. Open the document library before recording. Keep the recording on the app window. Narrate the decisions in your own words.
+
+| Time      | Show                                                                                                                                                   | Talking point                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0:00–0:30 | Open the Meridian invoice from the library. Point to a value and its quote.                                                                            | “A reviewer can check each extraction against the text on the cited page.”                                                                    |
+| 0:30–1:10 | Correct the supplier to “Meridian Office Supplies LLC”, add a note, and approve the other four fields. Open the original extraction.                   | Explain why storing a correction separately preserves the model reading and the human decision.                                               |
+| 1:10–1:50 | Upload `fixtures/documents/invoice-001.v2.pdf` as **Upload new version**. Show the status immediately after the upload.                                | Postgres durably accepts the upload. Redis dispatches work. The worker can resume after a crash using the stored attempt and lease.           |
+| 1:50–2:55 | Show the revised due date and total in **Needs review**. Show the three carried decisions and the supplier note. Select v1 to show its original total. | Explain both carry-over checks. The same field needs the same extracted value and verified evidence. A failed intermediate upload is skipped. |
+| 2:55–3:25 | Open the Eastport report and point to the missing household income.                                                                                    | Explain how a gap with a reason lets the reviewer distinguish missing evidence from zero.                                                     |
+| 3:25–4:00 | Return to the README’s design decisions and next steps.                                                                                                | Explain one deliberate trade-off and one improvement, such as storing page text for reproducible review and adding quote highlighting next.   |
+
+If extraction takes longer than the narration, trim the wait in the recording. Open the finished video link in a signed-out browser to check playback and audio before submitting it.
