@@ -28,7 +28,9 @@ export function ReviewField({
   const { t } = useTranslation();
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const mutationKey = ['review', field.id] as const;
   const mutation = useMutation({
+    mutationKey,
     mutationFn: (body: ReviewInput) => api.review(field.id, body),
     onSuccess: async () => {
       setEditing(false);
@@ -47,6 +49,11 @@ export function ReviewField({
     setEditing(true);
   }
 
+  function saveReview(body: ReviewInput) {
+    if (client.isMutating({ mutationKey, exact: true }) === 0)
+      mutation.mutate(body);
+  }
+
   return (
     <article
       className={
@@ -63,7 +70,7 @@ export function ReviewField({
               className="button approve"
               disabled={mutation.isPending}
               onClick={() =>
-                mutation.mutate({
+                saveReview({
                   action: field.value === null ? 'confirm_absence' : 'approve',
                 })
               }
@@ -86,7 +93,7 @@ export function ReviewField({
         <CorrectionForm
           field={field}
           saveDisabled={mutation.isPending || historical}
-          onSave={mutation.mutate}
+          onSave={saveReview}
           onCancel={() => setEditing(false)}
         />
       )}

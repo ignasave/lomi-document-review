@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useId } from 'react';
+import { useForm } from 'react-hook-form';
 import { Trans, useTranslation } from 'react-i18next';
 import { centsToDollars } from '@lomi/contracts/money';
 import type { ReviewField } from '@lomi/contracts/review-field';
 import type { ReviewInput } from '@lomi/contracts/review-input';
-import { parseCorrection } from '../presentation';
+import { correctionFormSchema } from './correction-schema';
 
 interface CorrectionFormProps {
   field: ReviewField;
@@ -19,36 +21,29 @@ export function CorrectionForm({
   onCancel,
 }: CorrectionFormProps) {
   const { t } = useTranslation();
-  const { fieldType } = field;
-  const [draft, setDraft] = useState(() => {
-    const value = field.effectiveValue;
-    if (value === null) return '';
-    if (fieldType === 'money' && typeof value === 'number')
-      return centsToDollars(value);
-    return String(value);
+  const { fieldType, effectiveValue } = field;
+  const errorId = useId();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(correctionFormSchema(fieldType)),
+    defaultValues: {
+      value:
+        fieldType === 'money' && typeof effectiveValue === 'number'
+          ? centsToDollars(effectiveValue)
+          : String(effectiveValue ?? ''),
+      note: field.review?.note ?? '',
+    },
   });
-  const [note, setNote] = useState(field.review?.note ?? '');
-  const [message, setMessage] = useState('');
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saveDisabled) return;
-    try {
-      const value = parseCorrection(fieldType, draft);
-      const trimmedNote = note.trim();
-      onSave({
-        action: 'correct',
-        value,
-        ...(trimmedNote && { note: trimmedNote }),
-      });
-      setMessage('');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('errors.invalid'));
-    }
-  }
+  const submit = handleSubmit(({ value, note }) => {
+    if (!saveDisabled)
+      onSave({ action: 'correct', value, ...(note && { note }) });
+  });
 
   return (
-    <form className="correction" onSubmit={submit}>
+    <form className="correction" noValidate onSubmit={submit}>
       <label>
         {fieldType === 'money'
           ? t('field.correctedMoney')
@@ -64,24 +59,28 @@ export function CorrectionForm({
               ? 'decimal'
               : undefined
           }
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          aria-invalid={errors.value ? true : undefined}
+          aria-describedby={errors.value ? errorId : undefined}
+          {...register('value')}
         />
       </label>
+      {errors.value && (
+        <p id={errorId} className="form-error" role="alert">
+          {errors.value.message}
+        </p>
+      )}
       <label>
         <Trans
           i18nKey="field.note"
           components={{ muted: <span className="muted" /> }}
         />
-        <input value={note} onChange={(event) => setNote(event.target.value)} />
+        <input {...register('note')} />
       </label>
-      {message && (
-        <p className="form-error" role="alert">
-          {message}
-        </p>
-      )}
       <div className="field-actions">
-        <button className="button primary" disabled={saveDisabled}>
+        <button
+          className="button primary"
+          disabled={saveDisabled || isSubmitting}
+        >
           {t('field.save')}
         </button>
         <button type="button" className="text-button" onClick={onCancel}>

@@ -163,6 +163,64 @@ describe('review workspace', () => {
     );
   });
 
+  it('blocks invalid corrections and submits a valid zero and trimmed note once', async () => {
+    let finishReview!: (response: Response) => void;
+    const review = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finishReview = resolve;
+        }),
+    );
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? review() : Response.json(detail),
+    );
+    vi.stubGlobal('fetch', fetch);
+    app('/documents/doc-1');
+    const row = within(
+      await screen.findByRole('article', { name: 'Total amount' }),
+    );
+    fireEvent.click(row.getByRole('button', { name: 'Correct value' }));
+    const value = row.getByLabelText('Corrected value (USD)');
+    const form = value.closest('form')!;
+    fireEvent.change(value, { target: { value: '0.001' } });
+    fireEvent.submit(form);
+    const alert = await row.findByRole('alert');
+    expect(alert.textContent).toContain('two decimal places');
+    expect(value.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(value).toBe(document.activeElement);
+    expect(review).not.toHaveBeenCalled();
+
+    fireEvent.change(value, { target: { value: '-0.00' } });
+    fireEvent.change(row.getByLabelText(/Note/), {
+      target: { value: '  Paid in full  ' },
+    });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(review).toHaveBeenCalledTimes(1));
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/values/f-total/review',
+      expect.objectContaining({
+        body: JSON.stringify({
+          action: 'correct',
+          value: 0,
+          note: 'Paid in full',
+        }),
+      }),
+    );
+    finishReview(
+      Response.json({
+        valueId: 'f-total',
+        action: 'correct',
+        effectiveValue: 0,
+        note: 'Paid in full',
+        sourceReviewId: null,
+      }),
+    );
+    await waitFor(() =>
+      expect(row.queryByRole('button', { name: 'Save correction' })).toBeNull(),
+    );
+  });
+
   it('retains a correction draft when a newer version wins the race', async () => {
     vi.stubGlobal(
       'fetch',

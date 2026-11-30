@@ -1,6 +1,6 @@
 import { parseCalendarDate } from '@lomi/contracts/calendar-date';
 import type { FieldType } from '@lomi/contracts/field-type';
-import { centsToDollars, parseDollars } from '@lomi/contracts/money';
+import { centsToDollars } from '@lomi/contracts/money';
 import type { ReviewField } from '@lomi/contracts/review-field';
 import type { ReviewProgress } from '@lomi/contracts/review-progress';
 import { i18n } from '../i18n';
@@ -24,28 +24,6 @@ export function formatValue(type: FieldType, value: string | number | null) {
   if (type === 'date') {
     const date = parseCalendarDate(value);
     if (date) return i18n.t('value.date', { date });
-  }
-  return value;
-}
-
-export function parseCorrection(
-  type: FieldType,
-  text: string,
-): string | number {
-  const value = text.trim();
-  if (!value) throw new Error(i18n.t('errors.required'));
-  if (type === 'money') {
-    const cents = parseDollars(value);
-    if (cents === 'invalid') throw new Error(i18n.t('errors.money'));
-    if (cents === 'overflow') throw new Error(i18n.t('errors.overflow'));
-    return cents;
-  }
-  if (type === 'date' && !parseCalendarDate(value))
-    throw new Error(i18n.t('errors.date'));
-  if (type === 'number' || type === 'percent') {
-    const number = Number(value);
-    if (!Number.isFinite(number)) throw new Error(i18n.t('errors.number'));
-    return number === 0 ? 0 : number;
   }
   return value;
 }

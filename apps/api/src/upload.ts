@@ -4,9 +4,10 @@ import {
   documentTypeSchema,
   type DocumentType,
 } from '@lomi/contracts/document-type';
+import { MAX_PDF_BYTES, pdfMediaTypes } from '@lomi/contracts/upload-limits';
 import { ApiError } from './errors.ts';
 
-export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+export { MAX_PDF_BYTES };
 // Allow room for the multipart envelope around a maximum-size PDF.
 export const MAX_UPLOAD_BODY_BYTES = MAX_PDF_BYTES + 64 * 1024;
 export const multipartLimits = {
@@ -51,9 +52,7 @@ export async function readUpload(
           'INVALID_UPLOAD',
           request.t('singleFileRequired'),
         );
-      if (
-        !['application/pdf', 'application/octet-stream'].includes(part.mimetype)
-      )
+      if (!pdfMediaTypes.some((type) => type === part.mimetype))
         throw new ApiError(
           415,
           'UNSUPPORTED_MEDIA_TYPE',
