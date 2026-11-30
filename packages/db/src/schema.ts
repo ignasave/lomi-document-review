@@ -59,6 +59,7 @@ export const documentVersions = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     documentId: text('document_id').notNull(),
     versionNumber: integer('version_number').notNull(),
+    comparisonVersionNumber: integer('comparison_version_number'),
     pdf: bytea('pdf').notNull(),
     pages: text('pages')
       .array()
@@ -85,6 +86,11 @@ export const documentVersions = pgTable(
       columns: [t.documentId],
       foreignColumns: [documents.id],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'document_versions_comparison_fkey',
+      columns: [t.documentId, t.comparisonVersionNumber],
+      foreignColumns: [t.documentId, t.versionNumber],
+    }),
     // Migration 002 makes this ownership check DEFERRABLE INITIALLY DEFERRED.
     foreignKey({
       name: 'version_owns_current_attempt',
@@ -101,6 +107,10 @@ export const documentVersions = pgTable(
     check(
       'document_versions_version_number_check',
       sql`${t.versionNumber} > 0`,
+    ),
+    check(
+      'document_versions_comparison_check',
+      sql`${t.comparisonVersionNumber} > 0 AND ${t.comparisonVersionNumber} < ${t.versionNumber}`,
     ),
     check(
       'document_versions_status_check',

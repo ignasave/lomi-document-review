@@ -8,6 +8,13 @@
       "when": 1795745319769,
       "tag": "20261127020839_drizzle_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796072943401,
+      "tag": "20261130210903_record_version_comparison",
+      "breakpoints": true
     }
   ]
 }
