@@ -7,6 +7,7 @@ x-database: &database
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: lomi
       POSTGRES_PASSWORD: lomi
@@ -20,6 +21,7 @@ services:
       retries: 30
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 2s
@@ -39,6 +41,7 @@ services:
       migrate: { condition: service_completed_successfully }
   api:
     <<: *app
+    restart: unless-stopped
     command: ['pnpm', 'exec', 'tsx', 'apps/api/src/main.ts']
     environment: *database
     ports: ['127.0.0.1:${API_PORT:-3001}:3001']
@@ -56,6 +59,7 @@ services:
     restart: unless-stopped
   web:
     <<: *app
+    restart: unless-stopped
     command:
       [
         'pnpm',
