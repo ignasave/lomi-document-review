@@ -194,6 +194,68 @@ describe.skipIf(!testUrl)('durable extraction with Postgres', () => {
     });
     expect(await attempts.claimAttempt(id)).toBeNull();
   });
+  it('compares with the last successful extraction and keeps the original manual evidence across carries', async () => {
+    const id = await addDocument();
+    const field = {
+      ...f,
+      fieldKey: 'invoice_number',
+      value: 'INV-7',
+      quote: 'Invoice Number: INV-7',
+    };
+    async function extract(n: number, page: string, quote: string) {
+      const versionId = await version(id, n);
+      const lease = (await attempts.claimAttempt(versionId))!;
+      await runtime.publishExtraction(
+        lease,
+        'invoice',
+        [page],
+        [{ ...field, quote }],
+        audit,
+      );
+      return versionId;
+    }
+    async function decision(versionId: string) {
+      const { rows } = await db.pool.query(
+        `SELECT v.comparison_version_number AS base, r.action, r.source_review_id AS source
+         FROM document_versions v JOIN extracted_values f ON f.version_id=v.id
+         LEFT JOIN reviews r ON r.value_id=f.id WHERE v.id=$1`,
+        [versionId],
+      );
+      return rows[0];
+    }
+
+    const first = await extract(1, field.quote, field.quote);
+    const approval = await db.pool.query(
+      `INSERT INTO reviews (value_id, action)
+       SELECT id, 'approve' FROM extracted_values WHERE version_id=$1 RETURNING id`,
+      [first],
+    );
+    const failed = await version(id, 2);
+    await attempts.completeFailure(
+      (await attempts.claimAttempt(failed))!,
+      new ExtractionError('PDF_PARSE_FAILED', 'Unreadable PDF'),
+    );
+    const third = await extract(3, field.quote, field.value);
+    expect(await decision(third)).toEqual({
+      base: 1,
+      action: 'approve',
+      source: approval.rows[0].id,
+    });
+    // The shorter model quote survives, but the passage the human actually reviewed is gone.
+    const fourth = await extract(4, 'Prior invoice: INV-7', field.value);
+    expect(await decision(fourth)).toEqual({
+      base: 3,
+      action: null,
+      source: null,
+    });
+    // The latest successful version has no review. Never resurrect the older approval.
+    const fifth = await extract(5, field.quote, field.quote);
+    expect(await decision(fifth)).toEqual({
+      base: 4,
+      action: null,
+      source: null,
+    });
+  });
   it('exhausts three attempts and respects the greater of local and upstream delay', async () => {
     const id = await version(await addDocument(), 1);
     for (const ordinal of [1, 2, 3]) {

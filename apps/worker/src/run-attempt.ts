@@ -1,16 +1,11 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, lt } from 'drizzle-orm';
 import { db, type DbTransaction } from '@lomi/db/client';
-import {
-  documents,
-  documentVersions,
-  extractedValues,
-  reviews,
-} from '@lomi/db/schema';
+import { documents, documentVersions, extractedValues } from '@lomi/db/schema';
 import type { DocumentType } from '@lomi/contracts/document-type';
 import type { ValidatedField } from '@lomi/contracts/validated-field';
 import type { AttemptLease } from '@lomi/contracts/attempt-lease';
 import { catalog } from './catalog.ts';
-import { canCarryReview } from './carry-review.ts';
+import { inheritReviews } from './inherit-reviews.ts';
 import { ExtractionError, type ExtractionAudit } from './errors.ts';
 import {
   completeFailure,
@@ -28,25 +23,21 @@ export async function insertFields(
   type: DocumentType,
   fields: ValidatedField[],
 ) {
-  if (!fields.length) return new Map<string, string>();
+  if (!fields.length) return;
   const kinds = new Map(
     catalog[type].map((field) => [field.field, field.type]),
   );
-  const inserted = await tx
-    .insert(extractedValues)
-    .values(
-      fields.map((field) => ({
-        versionId,
-        fieldKey: field.fieldKey,
-        fieldType: kinds.get(field.fieldKey)!,
-        value: field.value,
-        page: field.page,
-        quote: field.quote,
-        gapReason: field.reason,
-      })),
-    )
-    .returning({ fieldKey: extractedValues.fieldKey, id: extractedValues.id });
-  return new Map(inserted.map((field) => [field.fieldKey, field.id]));
+  await tx.insert(extractedValues).values(
+    fields.map((field) => ({
+      versionId,
+      fieldKey: field.fieldKey,
+      fieldType: kinds.get(field.fieldKey)!,
+      value: field.value,
+      page: field.page,
+      quote: field.quote,
+      gapReason: field.reason,
+    })),
+  );
 }
 
 export function publishExtraction(
@@ -59,51 +50,29 @@ export function publishExtraction(
   return db.transaction(async (tx) => {
     const version = await lockCurrent(tx, lease);
     if (!version) return false;
-    const ids = await insertFields(tx, lease.versionId, type, fields);
-    const previous = await tx
+    await insertFields(tx, lease.versionId, type, fields);
+    const [previous] = await tx
       .select({
-        pages: documentVersions.pages,
-        fieldKey: extractedValues.fieldKey,
-        page: extractedValues.page,
-        quote: extractedValues.quote,
-        value: extractedValues.value,
-        reviewId: reviews.id,
-        sourceReviewId: reviews.sourceReviewId,
-        action: reviews.action,
-        correctedValue: reviews.correctedValue,
-        note: reviews.note,
+        id: documentVersions.id,
+        versionNumber: documentVersions.versionNumber,
       })
       .from(documentVersions)
-      .innerJoin(
-        extractedValues,
-        eq(extractedValues.versionId, documentVersions.id),
-      )
-      .innerJoin(reviews, eq(reviews.valueId, extractedValues.id))
       .where(
         and(
           eq(documentVersions.documentId, version.documentId),
-          eq(documentVersions.versionNumber, version.versionNumber - 1),
+          lt(documentVersions.versionNumber, version.versionNumber),
           eq(documentVersions.status, 'extracted'),
         ),
-      );
-    const byKey = new Map(fields.map((field) => [field.fieldKey, field]));
-    for (const prior of previous) {
-      const current = byKey.get(prior.fieldKey);
-      if (!current || !canCarryReview(prior, current, prior.pages, pages))
-        continue;
-      await tx.insert(reviews).values({
-        valueId: ids.get(current.fieldKey)!,
-        action: prior.action,
-        correctedValue: prior.correctedValue,
-        note: prior.note,
-        sourceReviewId: prior.sourceReviewId ?? prior.reviewId,
-      });
-    }
+      )
+      .orderBy(desc(documentVersions.versionNumber))
+      .limit(1);
+    if (previous) await inheritReviews(tx, previous.id, lease.versionId, pages);
     await tx
       .update(documentVersions)
       .set({
         status: 'extracted',
         pages,
+        comparisonVersionNumber: previous?.versionNumber ?? null,
         errorCode: null,
         errorMessage: null,
       })

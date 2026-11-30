@@ -143,6 +143,56 @@ describe('version-scoped evidence', () => {
     ).toBe(false);
     expect(canCarryReview(total, total, pages, [])).toBe(false);
   });
+  it('requires the same raw value even when the passage supports both dates', () => {
+    const quote = 'Issued 2025-09-14, due 2025-10-14';
+    const before = { page: 1, quote, value: '2025-10-14' };
+    const after = { ...before, value: '2025-09-14' };
+    expect(canCarryReview(before, after, [quote], [quote])).toBe(false);
+  });
+  it('allows a different quote length when the reviewed passage survives on the cited page', () => {
+    const quote = 'Invoice Number: INV-7';
+    const before = { page: 1, quote, value: 'INV-7' };
+    const short = { ...before, page: 2, quote: 'INV-7' };
+    expect(canCarryReview(before, short, [quote], ['Cover', quote])).toBe(true);
+    const wider = { ...before, quote: 'Revised invoice — ' + quote };
+    expect(canCarryReview(before, wider, [quote], [wider.quote])).toBe(true);
+    expect(canCarryReview(before, short, [quote], [quote, 'Ref: INV-7'])).toBe(
+      false,
+    );
+    expect(
+      canCarryReview(before, short, [quote], ['Cover', quote + '\nRef: INV-7']),
+    ).toBe(false);
+  });
+  it.each(['INV-70', 'INV-7-A', 'INV-7.2', 'INV-7/A', 'INV-7_2'])(
+    'rejects a nested citation that only matches a prefix of %s',
+    (extended) => {
+      const value = 'INV-7';
+      const label = 'Invoice Number: ' + value;
+      const longerId = 'Invoice Number: ' + extended;
+      const short = { page: 1, quote: value, value };
+      const long = { page: 1, quote: label, value };
+      expect(canCarryReview(long, short, [label], [longerId])).toBe(false);
+      expect(canCarryReview(short, long, [value], [longerId])).toBe(false);
+      expect(
+        canCarryReview(
+          short,
+          { ...long, quote: longerId },
+          [value],
+          [longerId],
+        ),
+      ).toBe(false);
+    },
+  );
+  it('keeps a complete dotted invoice ID beside punctuation and similar IDs on its new page', () => {
+    const value = 'INV-72.4';
+    const quote = 'Invoice Number: ' + value;
+    const previous = { page: 1, quote, value };
+    const current = { page: 2, quote: value, value };
+    const page = '(' + quote + '), revised. Related invoice: INV-72.41.';
+    expect(canCarryReview(previous, current, [quote], ['Cover', page])).toBe(
+      true,
+    );
+  });
   it.each([
     ['Growth: 1,200%', 1200, 200],
     ['Growth: −.5 percent', -0.5, 5],
