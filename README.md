@@ -54,6 +54,14 @@ The API and worker run independently so provider latency never blocks an upload.
 | What survives a restart                 | Postgres commits the PDF and queued version together before the API returns HTTP 202. It also owns attempts, leases, model exchanges, results and reviews. Redis dispatches jobs. Every five seconds the worker finds eligible work in Postgres, and only the holder of a valid lease may publish. |
 | What happens during overlapping uploads | The API accepts both uploads. The worker processes versions of the same document in order. A newer queued or extracting upload pauses reviews on its predecessor. If all newer uploads fail, the most recent extracted version becomes editable again.                                             |
 
+### Recovery after a hard restart
+
+An interrupted document can still show `extracting` after the stack comes back. The worker holds a 60-second lease in Postgres and renews it every 15 seconds. A replacement worker waits for that lease to expire before retrying, so only one attempt can publish the result. In a test that killed the worker and flushed Redis, recovery took about 80 seconds including the retry. If the attempt budget is exhausted, the UI shows `failed` and offers **Retry extraction**.
+
+### Date evidence
+
+The model returns dates as `YYYY-MM-DD`. The validator checks that value against the source quote, treating ambiguous slash dates as `MM/DD/YYYY` and accepting `DD/MM/YYYY` when the day exceeds 12. For a quote of `03/04/2025`, March 4 passes even if the author meant April 3. A model value of April 3 becomes a gap for the reviewer.
+
 ### When a review carries forward
 
 The baseline is the latest earlier **successfully extracted** version at publication. For each field, the worker checks the raw extracted value and verifies each quote against its own version’s page text. An approval or correction can carry when the value and reviewed passage still match, even if the passage moved or whitespace changed. A shorter citation can qualify when it uniquely identifies the same reviewed passage on the new cited page. A changed value, changed evidence, ambiguous match or gap needs a fresh decision. The UI shows the comparison value, decision and available source quote.
